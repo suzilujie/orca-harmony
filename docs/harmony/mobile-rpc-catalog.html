@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orca 手机端可调用接口清单</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-3: #334155;
+  --border: #334155;
+  --stroke: #475569;
+  --text: #c9d1d9;
+  --muted: #94a3b8;
+  --dim: #64748b;
+  --title: #e6edf3;
+  --accent: #58a6ff;
+  --code-bg: #0b1220;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; font-size: 16px; line-height: 1.7; }
+.layout { max-width: 1100px; margin: 0 auto; padding: 36px 24px 88px; }
+@media (min-width: 1320px) { .layout { padding-right: 300px; } }
+.doc-header { border-bottom: 2px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
+.doc-header h1 { margin: 0 0 8px; font-size: 26px; color: var(--title); }
+.meta { color: var(--muted); font-size: 14px; margin: 0; }
+h2 { margin-top: 34px; padding-left: 12px; border-left: 4px solid var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 6px; font-size: 19px; color: var(--title); scroll-margin-top: 16px; }
+p { margin: 10px 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: Consolas, "Cascadia Code", monospace; font-size: 14px; color: #e6edf3; background: #0b1220; padding: 1px 5px; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+th, td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+th { background: var(--surface-3); color: var(--title); font-weight: 600; }
+td { background: var(--surface); }
+.card { background: var(--surface); border-left: 4px solid var(--accent); padding: 12px 16px; margin: 14px 0; }
+.note { color: var(--muted); font-size: 14px; }
+.toc { position: fixed; top: 20px; right: 20px; width: 236px; max-height: calc(100vh - 40px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); padding: 12px 14px; font-size: 13px; line-height: 1.85; }
+.toc-title { color: var(--title); font-weight: 700; margin-bottom: 4px; }
+.toc ol { margin: 0; padding-left: 18px; }
+.toc a { color: var(--muted); }
+.toc a:hover { color: var(--title); }
+@media (max-width: 900px) {
+  .toc { position: static; width: auto; max-height: none; margin-bottom: 20px; }
+  .layout { padding: 20px 16px 60px; }
+}
+@media print {
+  :root { --bg: #ffffff; --surface: #f5f5f5; --surface-3: #e5e5e5; --border: #cccccc; --stroke: #999999; --text: #111111; --muted: #333333; --title: #000000; --accent: #0b4f9c; --code-bg: #f3f3f3; }
+  body { background: #ffffff; color: #111111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toc { display: none; }
+  .layout { padding: 0 12px; max-width: none; }
+  code { color: #111111; }
+}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="目录">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#summary">概览</a></li>
+    <li><a href="#dom-bots">bots（128）</a></li>
+    <li><a href="#dom-agentSession">agentSession（53）</a></li>
+    <li><a href="#dom-github">GitHub（49）</a></li>
+    <li><a href="#dom-git">Git（36）</a></li>
+    <li><a href="#dom-files">文件（32）</a></li>
+    <li><a href="#dom-linear">Linear（26）</a></li>
+    <li><a href="#dom-terminal">terminal（26）</a></li>
+    <li><a href="#dom-browser">内置浏览器（22）</a></li>
+    <li><a href="#dom-mcpServers">MCP 服务器（22）</a></li>
+    <li><a href="#dom-accounts">accounts（19）</a></li>
+    <li><a href="#dom-gitlab">GitLab（16）</a></li>
+    <li><a href="#dom-repo">仓库（15）</a></li>
+    <li><a href="#dom-session">会话与标签（15）</a></li>
+    <li><a href="#dom-worktree">工作树（15）</a></li>
+    <li><a href="#dom-orchestration">编排（11）</a></li>
+    <li><a href="#dom-google">google（10）</a></li>
+    <li><a href="#dom-orcaAccount">Orca 账号（9）</a></li>
+    <li><a href="#dom-ui">ui（9）</a></li>
+    <li><a href="#dom-webhooks">webhooks（9）</a></li>
+    <li><a href="#dom-speech">语音（8）</a></li>
+    <li><a href="#dom-agent">智能体（7）</a></li>
+    <li><a href="#dom-automation">自动化（7）</a></li>
+    <li><a href="#dom-jira">Jira（7）</a></li>
+    <li><a href="#dom-pairing">配对（7）</a></li>
+    <li><a href="#dom-agentSessionAttachment">会话附件（6）</a></li>
+    <li><a href="#dom-aiVault">历史会话库（6）</a></li>
+    <li><a href="#dom-notifications">通知（6）</a></li>
+    <li><a href="#dom-settings">设置（6）</a></li>
+    <li><a href="#dom-clipboard">剪贴板（5）</a></li>
+    <li><a href="#dom-host">主机（5）</a></li>
+    <li><a href="#dom-hostedReview">托管评审（5）</a></li>
+    <li><a href="#dom-mobileWeb">移动 Web（5）</a></li>
+    <li><a href="#dom-preflight">前置检查（5）</a></li>
+    <li><a href="#dom-ssh">SSH（5）</a></li>
+    <li><a href="#dom-updater">更新（5）</a></li>
+    <li><a href="#dom-mobileRelay">云端中继（4）</a></li>
+    <li><a href="#dom-sharedBots">共享 bot（4）</a></li>
+    <li><a href="#dom-connector">连接器（3）</a></li>
+    <li><a href="#dom-folderWorkspace">文件夹工作区（3）</a></li>
+    <li><a href="#dom-nativeChat">原生聊天（3）</a></li>
+    <li><a href="#dom-pairedServerAsks">配对服务器请求（3）</a></li>
+    <li><a href="#dom-runtime">运行时事件（3）</a></li>
+    <li><a href="#dom-agentActivity">智能体活动（2）</a></li>
+    <li><a href="#dom-agentCliUpdate">智能体 CLI 更新（2）</a></li>
+    <li><a href="#dom-agentTeams">智能体团队（2）</a></li>
+    <li><a href="#dom-artifacts">产物（2）</a></li>
+    <li><a href="#dom-managedServer">托管服务器（2）</a></li>
+    <li><a href="#dom-markdown">Markdown（2）</a></li>
+    <li><a href="#dom-clientWrite">clientWrite（1）</a></li>
+    <li><a href="#dom-diagnostics">诊断（1）</a></li>
+    <li><a href="#dom-linkPreview">链接预览（1）</a></li>
+    <li><a href="#dom-project">项目（1）</a></li>
+    <li><a href="#dom-projectGroup">项目组（1）</a></li>
+    <li><a href="#dom-projectHostSetup">项目主机设置（1）</a></li>
+    <li><a href="#dom-sidebarInputs">sidebarInputs（1）</a></li>
+    <li><a href="#dom-skills">技能（1）</a></li>
+    <li><a href="#dom-stats">统计（1）</a></li>
+    <li><a href="#dom-status">状态（1）</a></li>
+  </ol>
+</nav>
+
+<div class="layout">
+  <header class="doc-header">
+    <h1>Orca 手机端可调用接口清单</h1>
+    <p class="meta">v0.1 · 由 <code>MOBILE_RPC_METHOD_ROUTES</code> 自动生成 · 2026-12-27</p>
+  </header>
+
+  <h2 id="summary">概览</h2>
+  <div class="card">
+    <p>手机端可调用的 RPC 方法共 <strong>662</strong> 个；按路由分布：执行主机 541 个，配对桌面主机 89 个，默认主机 32 个。</p>
+  </div>
+  <p class="note">生成方式：运行 <code>bun tools/protocol-probe/build-rpc-catalog.ts</code>。来源为 <code>src/main/runtime/rpc/server/runtime-rpc-mobile-method-routing.ts</code> 汇总的 <code>MOBILE_RPC_METHOD_ROUTES</code>（包含 <code>DECLARED_RPC_CALLERS</code> 中 phone 非 refused 的方法与手写白名单）。路由含义：执行主机表示在选定的工作机器上执行，配对桌面主机表示落在配对时的那台桌面，默认主机表示跟随目标主机或桌面默认主机。</p>
+  <table>
+    <thead><tr><th>领域</th><th>前缀</th><th>方法数</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#dom-bots">bots</a></td><td><code>bots</code></td><td>128</td></tr>
+      <tr><td><a href="#dom-agentSession">agentSession</a></td><td><code>agentSession</code></td><td>53</td></tr>
+      <tr><td><a href="#dom-github">GitHub</a></td><td><code>github</code></td><td>49</td></tr>
+      <tr><td><a href="#dom-git">Git</a></td><td><code>git</code></td><td>36</td></tr>
+      <tr><td><a href="#dom-files">文件</a></td><td><code>files</code></td><td>32</td></tr>
+      <tr><td><a href="#dom-linear">Linear</a></td><td><code>linear</code></td><td>26</td></tr>
+      <tr><td><a href="#dom-terminal">terminal</a></td><td><code>terminal</code></td><td>26</td></tr>
+      <tr><td><a href="#dom-browser">内置浏览器</a></td><td><code>browser</code></td><td>22</td></tr>
+      <tr><td><a href="#dom-mcpServers">MCP 服务器</a></td><td><code>mcpServers</code></td><td>22</td></tr>
+      <tr><td><a href="#dom-accounts">accounts</a></td><td><code>accounts</code></td><td>19</td></tr>
+      <tr><td><a href="#dom-gitlab">GitLab</a></td><td><code>gitlab</code></td><td>16</td></tr>
+      <tr><td><a href="#dom-repo">仓库</a></td><td><code>repo</code></td><td>15</td></tr>
+      <tr><td><a href="#dom-session">会话与标签</a></td><td><code>session</code></td><td>15</td></tr>
+      <tr><td><a href="#dom-worktree">工作树</a></td><td><code>worktree</code></td><td>15</td></tr>
+      <tr><td><a href="#dom-orchestration">编排</a></td><td><code>orchestration</code></td><td>11</td></tr>
+      <tr><td><a href="#dom-google">google</a></td><td><code>google</code></td><td>10</td></tr>
+      <tr><td><a href="#dom-orcaAccount">Orca 账号</a></td><td><code>orcaAccount</code></td><td>9</td></tr>
+      <tr><td><a href="#dom-ui">ui</a></td><td><code>ui</code></td><td>9</td></tr>
+      <tr><td><a href="#dom-webhooks">webhooks</a></td><td><code>webhooks</code></td><td>9</td></tr>
+      <tr><td><a href="#dom-speech">语音</a></td><td><code>speech</code></td><td>8</td></tr>
+      <tr><td><a href="#dom-agent">智能体</a></td><td><code>agent</code></td><td>7</td></tr>
+      <tr><td><a href="#dom-automation">自动化</a></td><td><code>automation</code></td><td>7</td></tr>
+      <tr><td><a href="#dom-jira">Jira</a></td><td><code>jira</code></td><td>7</td></tr>
+      <tr><td><a href="#dom-pairing">配对</a></td><td><code>pairing</code></td><td>7</td></tr>
+      <tr><td><a href="#dom-agentSessionAttachment">会话附件</a></td><td><code>agentSessionAttachment</code></td><td>6</td></tr>
+      <tr><td><a href="#dom-aiVault">历史会话库</a></td><td><code>aiVault</code></td><td>6</td></tr>
+      <tr><td><a href="#dom-notifications">通知</a></td><td><code>notifications</code></td><td>6</td></tr>
+      <tr><td><a href="#dom-settings">设置</a></td><td><code>settings</code></td><td>6</td></tr>
+      <tr><td><a href="#dom-clipboard">剪贴板</a></td><td><code>clipboard</code></td><td>5</td></tr>
+      <tr><td><a href="#dom-host">主机</a></td><td><code>host</code></td><td>5</td></tr>
+      <tr><td><a href="#dom-hostedReview">托管评审</a></td><td><code>hostedReview</code></td><td>5</td></tr>
+      <tr><td><a href="#dom-mobileWeb">移动 Web</a></td><td><code>mobileWeb</code></td><td>5</td></tr>
+      <tr><td><a href="#dom-preflight">前置检查</a></td><td><code>preflight</code></td><td>5</td></tr>
+      <tr><td><a href="#dom-ssh">SSH</a></td><td><code>ssh</code></td><td>5</td></tr>
+      <tr><td><a href="#dom-updater">更新</a></td><td><code>updater</code></td><td>5</td></tr>
+      <tr><td><a href="#dom-mobileRelay">云端中继</a></td><td><code>mobileRelay</code></td><td>4</td></tr>
+      <tr><td><a href="#dom-sharedBots">共享 bot</a></td><td><code>sharedBots</code></td><td>4</td></tr>
+      <tr><td><a href="#dom-connector">连接器</a></td><td><code>connector</code></td><td>3</td></tr>
+      <tr><td><a href="#dom-folderWorkspace">文件夹工作区</a></td><td><code>folderWorkspace</code></td><td>3</td></tr>
+      <tr><td><a href="#dom-nativeChat">原生聊天</a></td><td><code>nativeChat</code></td><td>3</td></tr>
+      <tr><td><a href="#dom-pairedServerAsks">配对服务器请求</a></td><td><code>pairedServerAsks</code></td><td>3</td></tr>
+      <tr><td><a href="#dom-runtime">运行时事件</a></td><td><code>runtime</code></td><td>3</td></tr>
+      <tr><td><a href="#dom-agentActivity">智能体活动</a></td><td><code>agentActivity</code></td><td>2</td></tr>
+      <tr><td><a href="#dom-agentCliUpdate">智能体 CLI 更新</a></td><td><code>agentCliUpdate</code></td><td>2</td></tr>
+      <tr><td><a href="#dom-agentTeams">智能体团队</a></td><td><code>agentTeams</code></td><td>2</td></tr>
+      <tr><td><a href="#dom-artifacts">产物</a></td><td><code>artifacts</code></td><td>2</td></tr>
+      <tr><td><a href="#dom-managedServer">托管服务器</a></td><td><code>managedServer</code></td><td>2</td></tr>
+      <tr><td><a href="#dom-markdown">Markdown</a></td><td><code>markdown</code></td><td>2</td></tr>
+      <tr><td><a href="#dom-clientWrite">clientWrite</a></td><td><code>clientWrite</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-diagnostics">诊断</a></td><td><code>diagnostics</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-linkPreview">链接预览</a></td><td><code>linkPreview</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-project">项目</a></td><td><code>project</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-projectGroup">项目组</a></td><td><code>projectGroup</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-projectHostSetup">项目主机设置</a></td><td><code>projectHostSetup</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-sidebarInputs">sidebarInputs</a></td><td><code>sidebarInputs</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-skills">技能</a></td><td><code>skills</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-stats">统计</a></td><td><code>stats</code></td><td>1</td></tr>
+      <tr><td><a href="#dom-status">状态</a></td><td><code>status</code></td><td>1</td></tr>
+    </tbody>
+  </table>
+
+  <section>
+    <h2 id="dom-bots">bots（bots，128 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>bots.access.decide</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>bots.access.list</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>bots.access.redeem</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>bots.activity</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>bots.agentChoices</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>bots.avatar.read</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>bots.avatar.upload</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>bots.chat.open</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>bots.chat.reset</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>bots.chats</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>bots.chats.own</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>bots.chats.search</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>bots.chats.seen</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>bots.chats.unseen</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>bots.chatTree</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>bots.composio.add</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>bots.composio.app</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>bots.composio.apps</code></td><td>执行主机</td></tr>
+      <tr><td>19</td><td><code>bots.composio.cancelConnect</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>bots.composio.checkLimit</code></td><td>执行主机</td></tr>
+      <tr><td>21</td><td><code>bots.composio.connect</code></td><td>执行主机</td></tr>
+      <tr><td>22</td><td><code>bots.composio.connections</code></td><td>执行主机</td></tr>
+      <tr><td>23</td><td><code>bots.composio.declineKey</code></td><td>执行主机</td></tr>
+      <tr><td>24</td><td><code>bots.composio.disconnect</code></td><td>执行主机</td></tr>
+      <tr><td>25</td><td><code>bots.composio.eventsByHand</code></td><td>执行主机</td></tr>
+      <tr><td>26</td><td><code>bots.composio.eventsStatus</code></td><td>执行主机</td></tr>
+      <tr><td>27</td><td><code>bots.composio.key</code></td><td>执行主机</td></tr>
+      <tr><td>28</td><td><code>bots.composio.remove</code></td><td>执行主机</td></tr>
+      <tr><td>29</td><td><code>bots.composio.removeKey</code></td><td>执行主机</td></tr>
+      <tr><td>30</td><td><code>bots.composio.setKey</code></td><td>执行主机</td></tr>
+      <tr><td>31</td><td><code>bots.composio.setUpEvents</code></td><td>执行主机</td></tr>
+      <tr><td>32</td><td><code>bots.composio.startSetup</code></td><td>执行主机</td></tr>
+      <tr><td>33</td><td><code>bots.composio.status</code></td><td>执行主机</td></tr>
+      <tr><td>34</td><td><code>bots.connect.cancel</code></td><td>执行主机</td></tr>
+      <tr><td>35</td><td><code>bots.connect.redeem</code></td><td>执行主机</td></tr>
+      <tr><td>36</td><td><code>bots.connect.start</code></td><td>执行主机</td></tr>
+      <tr><td>37</td><td><code>bots.connect.wait</code></td><td>执行主机</td></tr>
+      <tr><td>38</td><td><code>bots.create</code></td><td>执行主机</td></tr>
+      <tr><td>39</td><td><code>bots.delete</code></td><td>执行主机</td></tr>
+      <tr><td>40</td><td><code>bots.discord.people</code></td><td>执行主机</td></tr>
+      <tr><td>41</td><td><code>bots.discord.state</code></td><td>执行主机</td></tr>
+      <tr><td>42</td><td><code>bots.github.setDefaultBot</code></td><td>执行主机</td></tr>
+      <tr><td>43</td><td><code>bots.github.state</code></td><td>执行主机</td></tr>
+      <tr><td>44</td><td><code>bots.github.unlink</code></td><td>执行主机</td></tr>
+      <tr><td>45</td><td><code>bots.github.users</code></td><td>执行主机</td></tr>
+      <tr><td>46</td><td><code>bots.googleSetup.answer</code></td><td>执行主机</td></tr>
+      <tr><td>47</td><td><code>bots.googleSetup.read</code></td><td>执行主机</td></tr>
+      <tr><td>48</td><td><code>bots.googleSetup.start</code></td><td>执行主机</td></tr>
+      <tr><td>49</td><td><code>bots.groups.create</code></td><td>执行主机</td></tr>
+      <tr><td>50</td><td><code>bots.groups.delete</code></td><td>执行主机</td></tr>
+      <tr><td>51</td><td><code>bots.groups.list</code></td><td>执行主机</td></tr>
+      <tr><td>52</td><td><code>bots.groups.newThread</code></td><td>执行主机</td></tr>
+      <tr><td>53</td><td><code>bots.groups.read</code></td><td>执行主机</td></tr>
+      <tr><td>54</td><td><code>bots.groups.renameThread</code></td><td>执行主机</td></tr>
+      <tr><td>55</td><td><code>bots.groups.reorder</code></td><td>执行主机</td></tr>
+      <tr><td>56</td><td><code>bots.groups.send</code></td><td>执行主机</td></tr>
+      <tr><td>57</td><td><code>bots.groups.stop</code></td><td>执行主机</td></tr>
+      <tr><td>58</td><td><code>bots.groups.turnRows</code></td><td>执行主机</td></tr>
+      <tr><td>59</td><td><code>bots.groups.update</code></td><td>执行主机</td></tr>
+      <tr><td>60</td><td><code>bots.imessage.setup</code></td><td>执行主机</td></tr>
+      <tr><td>61</td><td><code>bots.import.sources</code></td><td>执行主机</td></tr>
+      <tr><td>62</td><td><code>bots.items.owner.comment</code></td><td>执行主机</td></tr>
+      <tr><td>63</td><td><code>bots.items.owner.list</code></td><td>执行主机</td></tr>
+      <tr><td>64</td><td><code>bots.items.owner.mark</code></td><td>执行主机</td></tr>
+      <tr><td>65</td><td><code>bots.items.owner.opened</code></td><td>执行主机</td></tr>
+      <tr><td>66</td><td><code>bots.items.owner.show</code></td><td>执行主机</td></tr>
+      <tr><td>67</td><td><code>bots.items.owner.snooze</code></td><td>执行主机</td></tr>
+      <tr><td>68</td><td><code>bots.items.owner.status</code></td><td>执行主机</td></tr>
+      <tr><td>69</td><td><code>bots.kickoff.retry</code></td><td>执行主机</td></tr>
+      <tr><td>70</td><td><code>bots.lark.people</code></td><td>执行主机</td></tr>
+      <tr><td>71</td><td><code>bots.linear.members</code></td><td>执行主机</td></tr>
+      <tr><td>72</td><td><code>bots.linear.setDefaultBot</code></td><td>执行主机</td></tr>
+      <tr><td>73</td><td><code>bots.linear.state</code></td><td>执行主机</td></tr>
+      <tr><td>74</td><td><code>bots.linear.unlink</code></td><td>执行主机</td></tr>
+      <tr><td>75</td><td><code>bots.list</code></td><td>执行主机</td></tr>
+      <tr><td>76</td><td><code>bots.lookAround.lookNow</code></td><td>执行主机</td></tr>
+      <tr><td>77</td><td><code>bots.lookAround.set</code></td><td>执行主机</td></tr>
+      <tr><td>78</td><td><code>bots.memory.edit</code></td><td>执行主机</td></tr>
+      <tr><td>79</td><td><code>bots.memory.forget</code></td><td>执行主机</td></tr>
+      <tr><td>80</td><td><code>bots.memory.history</code></td><td>执行主机</td></tr>
+      <tr><td>81</td><td><code>bots.memory.undo</code></td><td>执行主机</td></tr>
+      <tr><td>82</td><td><code>bots.offer.answer</code></td><td>执行主机</td></tr>
+      <tr><td>83</td><td><code>bots.request.outcome</code></td><td>执行主机</td></tr>
+      <tr><td>84</td><td><code>bots.roster</code></td><td>执行主机</td></tr>
+      <tr><td>85</td><td><code>bots.sendRunAgain</code></td><td>执行主机</td></tr>
+      <tr><td>86</td><td><code>bots.session.start</code></td><td>执行主机</td></tr>
+      <tr><td>87</td><td><code>bots.share.prepare</code></td><td>执行主机</td></tr>
+      <tr><td>88</td><td><code>bots.share.publish</code></td><td>执行主机</td></tr>
+      <tr><td>89</td><td><code>bots.share.review</code></td><td>执行主机</td></tr>
+      <tr><td>90</td><td><code>bots.share.status</code></td><td>执行主机</td></tr>
+      <tr><td>91</td><td><code>bots.share.stop</code></td><td>执行主机</td></tr>
+      <tr><td>92</td><td><code>bots.share.view</code></td><td>执行主机</td></tr>
+      <tr><td>93</td><td><code>bots.skillProjects.scan</code></td><td>执行主机</td></tr>
+      <tr><td>94</td><td><code>bots.slack.adoptApp</code></td><td>执行主机</td></tr>
+      <tr><td>95</td><td><code>bots.slack.forgetGrant</code></td><td>执行主机</td></tr>
+      <tr><td>96</td><td><code>bots.slack.handOff</code></td><td>执行主机</td></tr>
+      <tr><td>97</td><td><code>bots.slack.members</code></td><td>执行主机</td></tr>
+      <tr><td>98</td><td><code>bots.slack.remove</code></td><td>执行主机</td></tr>
+      <tr><td>99</td><td><code>bots.slack.saveGrant</code></td><td>执行主机</td></tr>
+      <tr><td>100</td><td><code>bots.slack.setPostAs</code></td><td>执行主机</td></tr>
+      <tr><td>101</td><td><code>bots.slack.setUpApp</code></td><td>执行主机</td></tr>
+      <tr><td>102</td><td><code>bots.slack.state</code></td><td>执行主机</td></tr>
+      <tr><td>103</td><td><code>bots.suggestions.dismiss</code></td><td>执行主机</td></tr>
+      <tr><td>104</td><td><code>bots.suggestions.start</code></td><td>执行主机</td></tr>
+      <tr><td>105</td><td><code>bots.takeOver</code></td><td>执行主机</td></tr>
+      <tr><td>106</td><td><code>bots.telegram.people</code></td><td>执行主机</td></tr>
+      <tr><td>107</td><td><code>bots.tidyUp.get</code></td><td>执行主机</td></tr>
+      <tr><td>108</td><td><code>bots.tidyUp.now</code></td><td>执行主机</td></tr>
+      <tr><td>109</td><td><code>bots.tidyUp.undo</code></td><td>执行主机</td></tr>
+      <tr><td>110</td><td><code>bots.tools.add</code></td><td>执行主机</td></tr>
+      <tr><td>111</td><td><code>bots.tools.cancelProblems</code></td><td>执行主机</td></tr>
+      <tr><td>112</td><td><code>bots.tools.connect</code></td><td>执行主机</td></tr>
+      <tr><td>113</td><td><code>bots.tools.context</code></td><td>执行主机</td></tr>
+      <tr><td>114</td><td><code>bots.tools.details</code></td><td>执行主机</td></tr>
+      <tr><td>115</td><td><code>bots.tools.finishSignIn</code></td><td>执行主机</td></tr>
+      <tr><td>116</td><td><code>bots.tools.list</code></td><td>执行主机</td></tr>
+      <tr><td>117</td><td><code>bots.tools.problems</code></td><td>执行主机</td></tr>
+      <tr><td>118</td><td><code>bots.tools.remove</code></td><td>执行主机</td></tr>
+      <tr><td>119</td><td><code>bots.tools.setHostMcpServers</code></td><td>执行主机</td></tr>
+      <tr><td>120</td><td><code>bots.tools.signIn.cancel</code></td><td>执行主机</td></tr>
+      <tr><td>121</td><td><code>bots.tools.signIn.finish</code></td><td>执行主机</td></tr>
+      <tr><td>122</td><td><code>bots.tools.signIn.start</code></td><td>执行主机</td></tr>
+      <tr><td>123</td><td><code>bots.tools.signIn.wait</code></td><td>执行主机</td></tr>
+      <tr><td>124</td><td><code>bots.tools.signInStatus</code></td><td>执行主机</td></tr>
+      <tr><td>125</td><td><code>bots.tools.update</code></td><td>执行主机</td></tr>
+      <tr><td>126</td><td><code>bots.update</code></td><td>执行主机</td></tr>
+      <tr><td>127</td><td><code>bots.upNext.seen</code></td><td>执行主机</td></tr>
+      <tr><td>128</td><td><code>bots.upNext.unseen</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-agentSession">agentSession（agentSession，53 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>agentSession.accountUsage</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>agentSession.agents</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>agentSession.cancel</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>agentSession.cancelUsageLimitContinue</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>agentSession.close</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>agentSession.commands</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>agentSession.continueInterrupted</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>agentSession.conversationCommand</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>agentSession.create</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>agentSession.createSupport</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>agentSession.currentRequests</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>agentSession.delete</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>agentSession.earlierOperations</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>agentSession.ensure</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>agentSession.handoffStatus</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>agentSession.history</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>agentSession.hold</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>agentSession.item</code></td><td>执行主机</td></tr>
+      <tr><td>19</td><td><code>agentSession.liveTextShown</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>agentSession.mcp</code></td><td>执行主机</td></tr>
+      <tr><td>21</td><td><code>agentSession.modelCatalog</code></td><td>执行主机</td></tr>
+      <tr><td>22</td><td><code>agentSession.options</code></td><td>执行主机</td></tr>
+      <tr><td>23</td><td><code>agentSession.queuedMessageDelete</code></td><td>执行主机</td></tr>
+      <tr><td>24</td><td><code>agentSession.queuedMessageEditHold</code></td><td>执行主机</td></tr>
+      <tr><td>25</td><td><code>agentSession.queuedMessageMove</code></td><td>执行主机</td></tr>
+      <tr><td>26</td><td><code>agentSession.queuedMessageSend</code></td><td>执行主机</td></tr>
+      <tr><td>27</td><td><code>agentSession.queuedMessagesResume</code></td><td>执行主机</td></tr>
+      <tr><td>28</td><td><code>agentSession.queuedMessagesSendAll</code></td><td>执行主机</td></tr>
+      <tr><td>29</td><td><code>agentSession.queuedMessageUpdate</code></td><td>执行主机</td></tr>
+      <tr><td>30</td><td><code>agentSession.readVisual</code></td><td>执行主机</td></tr>
+      <tr><td>31</td><td><code>agentSession.readVisualImage</code></td><td>执行主机</td></tr>
+      <tr><td>32</td><td><code>agentSession.release</code></td><td>执行主机</td></tr>
+      <tr><td>33</td><td><code>agentSession.rename</code></td><td>执行主机</td></tr>
+      <tr><td>34</td><td><code>agentSession.respondToApproval</code></td><td>执行主机</td></tr>
+      <tr><td>35</td><td><code>agentSession.respondToQuestion</code></td><td>执行主机</td></tr>
+      <tr><td>36</td><td><code>agentSession.restartContinue</code></td><td>执行主机</td></tr>
+      <tr><td>37</td><td><code>agentSession.restartLaunchSettled</code></td><td>执行主机</td></tr>
+      <tr><td>38</td><td><code>agentSession.restartResumable</code></td><td>执行主机</td></tr>
+      <tr><td>39</td><td><code>agentSession.restartResumableDismiss</code></td><td>执行主机</td></tr>
+      <tr><td>40</td><td><code>agentSession.resumeUsageLimitContinue</code></td><td>执行主机</td></tr>
+      <tr><td>41</td><td><code>agentSession.reveal</code></td><td>执行主机</td></tr>
+      <tr><td>42</td><td><code>agentSession.rewind</code></td><td>执行主机</td></tr>
+      <tr><td>43</td><td><code>agentSession.rewindCheckpoint</code></td><td>执行主机</td></tr>
+      <tr><td>44</td><td><code>agentSession.send</code></td><td>执行主机</td></tr>
+      <tr><td>45</td><td><code>agentSession.sendRecorded</code></td><td>执行主机</td></tr>
+      <tr><td>46</td><td><code>agentSession.setOption</code></td><td>执行主机</td></tr>
+      <tr><td>47</td><td><code>agentSession.setTargetSelection</code></td><td>执行主机</td></tr>
+      <tr><td>48</td><td><code>agentSession.skipAsyncQuestions</code></td><td>执行主机</td></tr>
+      <tr><td>49</td><td><code>agentSession.subscribe</code></td><td>执行主机</td></tr>
+      <tr><td>50</td><td><code>agentSession.subscribeAvailability</code></td><td>执行主机</td></tr>
+      <tr><td>51</td><td><code>agentSession.subscribeStatus</code></td><td>执行主机</td></tr>
+      <tr><td>52</td><td><code>agentSession.threadGoal</code></td><td>执行主机</td></tr>
+      <tr><td>53</td><td><code>agentSession.unsubscribe</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-github">GitHub（github，49 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>github.addIssueComment</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>github.addPRReviewComment</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>github.addPRReviewCommentReply</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>github.countWorkItems</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>github.createIssue</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>github.listAssignableUsers</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>github.listLabels</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>github.listWorkItems</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>github.listWorkItemsBatch</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>github.markPRDraft</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>github.markPRReadyForReview</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>github.mergePR</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>github.prCheckDetails</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>github.prChecks</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>github.prComments</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>github.prFileContents</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>github.prForBranch</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>github.project.addIssueCommentBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>19</td><td><code>github.project.clearItemField</code></td><td>配对桌面主机</td></tr>
+      <tr><td>20</td><td><code>github.project.deleteIssueCommentBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>21</td><td><code>github.project.listAccessible</code></td><td>配对桌面主机</td></tr>
+      <tr><td>22</td><td><code>github.project.listAssignableUsersBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>23</td><td><code>github.project.listIssueTypesBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>24</td><td><code>github.project.listLabelsBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>25</td><td><code>github.project.listViews</code></td><td>配对桌面主机</td></tr>
+      <tr><td>26</td><td><code>github.project.resolveRef</code></td><td>配对桌面主机</td></tr>
+      <tr><td>27</td><td><code>github.project.updateIssueBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>28</td><td><code>github.project.updateIssueCommentBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>29</td><td><code>github.project.updateIssueTypeBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>30</td><td><code>github.project.updateItemField</code></td><td>配对桌面主机</td></tr>
+      <tr><td>31</td><td><code>github.project.updatePullRequestBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>32</td><td><code>github.project.viewTable</code></td><td>配对桌面主机</td></tr>
+      <tr><td>33</td><td><code>github.project.workItemDetailsBySlug</code></td><td>配对桌面主机</td></tr>
+      <tr><td>34</td><td><code>github.removePRReviewers</code></td><td>执行主机</td></tr>
+      <tr><td>35</td><td><code>github.repoIssueSource</code></td><td>执行主机</td></tr>
+      <tr><td>36</td><td><code>github.repoSlug</code></td><td>执行主机</td></tr>
+      <tr><td>37</td><td><code>github.requestPRReviewers</code></td><td>执行主机</td></tr>
+      <tr><td>38</td><td><code>github.rerunPRChecks</code></td><td>执行主机</td></tr>
+      <tr><td>39</td><td><code>github.resolveReviewThread</code></td><td>执行主机</td></tr>
+      <tr><td>40</td><td><code>github.setPRAutoMerge</code></td><td>执行主机</td></tr>
+      <tr><td>41</td><td><code>github.setPRFileViewed</code></td><td>执行主机</td></tr>
+      <tr><td>42</td><td><code>github.updateIssue</code></td><td>执行主机</td></tr>
+      <tr><td>43</td><td><code>github.updatePR</code></td><td>执行主机</td></tr>
+      <tr><td>44</td><td><code>github.updatePRState</code></td><td>执行主机</td></tr>
+      <tr><td>45</td><td><code>github.updatePRTitle</code></td><td>执行主机</td></tr>
+      <tr><td>46</td><td><code>github.uploadAttachment</code></td><td>执行主机</td></tr>
+      <tr><td>47</td><td><code>github.workItem</code></td><td>执行主机</td></tr>
+      <tr><td>48</td><td><code>github.workItemByOwnerRepo</code></td><td>执行主机</td></tr>
+      <tr><td>49</td><td><code>github.workItemDetails</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-git">Git（git，36 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>git.abortMerge</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>git.abortRebase</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>git.atRiskLocalFiles</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>git.branchCompare</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>git.branchDiff</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>git.bulkStage</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>git.bulkUnstage</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>git.cancelGenerateCommitMessage</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>git.cancelGeneratePullRequestFields</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>git.checkIgnored</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>git.checkout</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>git.commit</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>git.commitCompare</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>git.commitDiff</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>git.completeMerge</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>git.diff</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>git.discard</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>git.discoverCommitMessageModels</code></td><td>执行主机</td></tr>
+      <tr><td>19</td><td><code>git.fastForward</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>git.fetch</code></td><td>执行主机</td></tr>
+      <tr><td>21</td><td><code>git.forkSync</code></td><td>执行主机</td></tr>
+      <tr><td>22</td><td><code>git.generateCommitMessage</code></td><td>执行主机</td></tr>
+      <tr><td>23</td><td><code>git.generatePullRequestFields</code></td><td>执行主机</td></tr>
+      <tr><td>24</td><td><code>git.history</code></td><td>执行主机</td></tr>
+      <tr><td>25</td><td><code>git.localBranches</code></td><td>执行主机</td></tr>
+      <tr><td>26</td><td><code>git.pull</code></td><td>执行主机</td></tr>
+      <tr><td>27</td><td><code>git.push</code></td><td>执行主机</td></tr>
+      <tr><td>28</td><td><code>git.rebaseFromBase</code></td><td>执行主机</td></tr>
+      <tr><td>29</td><td><code>git.remoteCommitUrl</code></td><td>执行主机</td></tr>
+      <tr><td>30</td><td><code>git.resolveConflict</code></td><td>执行主机</td></tr>
+      <tr><td>31</td><td><code>git.stage</code></td><td>执行主机</td></tr>
+      <tr><td>32</td><td><code>git.status</code></td><td>执行主机</td></tr>
+      <tr><td>33</td><td><code>git.taskFolderMemberDiff</code></td><td>执行主机</td></tr>
+      <tr><td>34</td><td><code>git.taskFolderStatus</code></td><td>执行主机</td></tr>
+      <tr><td>35</td><td><code>git.unstage</code></td><td>执行主机</td></tr>
+      <tr><td>36</td><td><code>git.upstreamStatus</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-files">文件（files，32 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>files.browseServerDir</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>files.copy</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>files.createDir</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>files.createFile</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>files.delete</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>files.list</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>files.open</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>files.openDiff</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>files.pathsExist</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>files.read</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>files.readChatImage</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>files.readChunk</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>files.readDir</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>files.readDocPreview</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>files.readPreview</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>files.readTerminalArtifact</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>files.readTerminalArtifactChunk</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>files.readTerminalArtifactPreview</code></td><td>执行主机</td></tr>
+      <tr><td>19</td><td><code>files.rename</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>files.resolveTerminalPath</code></td><td>执行主机</td></tr>
+      <tr><td>21</td><td><code>files.saveAbort</code></td><td>执行主机</td></tr>
+      <tr><td>22</td><td><code>files.saveBegin</code></td><td>执行主机</td></tr>
+      <tr><td>23</td><td><code>files.saveChunk</code></td><td>执行主机</td></tr>
+      <tr><td>24</td><td><code>files.saveCommit</code></td><td>执行主机</td></tr>
+      <tr><td>25</td><td><code>files.search</code></td><td>执行主机</td></tr>
+      <tr><td>26</td><td><code>files.searchPaths</code></td><td>执行主机</td></tr>
+      <tr><td>27</td><td><code>files.stat</code></td><td>执行主机</td></tr>
+      <tr><td>28</td><td><code>files.statTerminalArtifact</code></td><td>执行主机</td></tr>
+      <tr><td>29</td><td><code>files.uploadBegin</code></td><td>执行主机</td></tr>
+      <tr><td>30</td><td><code>files.uploadCommit</code></td><td>执行主机</td></tr>
+      <tr><td>31</td><td><code>files.writeIfUnchanged</code></td><td>执行主机</td></tr>
+      <tr><td>32</td><td><code>files.writeTerminalArtifact</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-linear">Linear（linear，26 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>linear.addIssueComment</code></td><td>默认主机</td></tr>
+      <tr><td>2</td><td><code>linear.agentSearchIssues</code></td><td>默认主机</td></tr>
+      <tr><td>3</td><td><code>linear.connect</code></td><td>默认主机</td></tr>
+      <tr><td>4</td><td><code>linear.createIssue</code></td><td>默认主机</td></tr>
+      <tr><td>5</td><td><code>linear.createProject</code></td><td>默认主机</td></tr>
+      <tr><td>6</td><td><code>linear.getCustomView</code></td><td>默认主机</td></tr>
+      <tr><td>7</td><td><code>linear.getIssue</code></td><td>默认主机</td></tr>
+      <tr><td>8</td><td><code>linear.getProject</code></td><td>默认主机</td></tr>
+      <tr><td>9</td><td><code>linear.issueComments</code></td><td>默认主机</td></tr>
+      <tr><td>10</td><td><code>linear.issueContext</code></td><td>默认主机</td></tr>
+      <tr><td>11</td><td><code>linear.listCustomViewIssues</code></td><td>默认主机</td></tr>
+      <tr><td>12</td><td><code>linear.listCustomViewProjects</code></td><td>默认主机</td></tr>
+      <tr><td>13</td><td><code>linear.listCustomViews</code></td><td>默认主机</td></tr>
+      <tr><td>14</td><td><code>linear.listIssues</code></td><td>默认主机</td></tr>
+      <tr><td>15</td><td><code>linear.listProjectIssues</code></td><td>默认主机</td></tr>
+      <tr><td>16</td><td><code>linear.listProjects</code></td><td>默认主机</td></tr>
+      <tr><td>17</td><td><code>linear.listTeams</code></td><td>默认主机</td></tr>
+      <tr><td>18</td><td><code>linear.mcpListIssues</code></td><td>默认主机</td></tr>
+      <tr><td>19</td><td><code>linear.resolveCurrentIssue</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>linear.searchIssues</code></td><td>默认主机</td></tr>
+      <tr><td>21</td><td><code>linear.selectWorkspace</code></td><td>默认主机</td></tr>
+      <tr><td>22</td><td><code>linear.status</code></td><td>默认主机</td></tr>
+      <tr><td>23</td><td><code>linear.teamLabels</code></td><td>默认主机</td></tr>
+      <tr><td>24</td><td><code>linear.teamMembers</code></td><td>默认主机</td></tr>
+      <tr><td>25</td><td><code>linear.teamStates</code></td><td>默认主机</td></tr>
+      <tr><td>26</td><td><code>linear.updateIssue</code></td><td>默认主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-terminal">terminal（terminal，26 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>terminal.ackOutput</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>terminal.adoptOrphans</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>terminal.agentStatus</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>terminal.clearBuffer</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>terminal.close</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>terminal.closeAll</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>terminal.closeTab</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>terminal.create</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>terminal.createAgentSession</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>terminal.ensureAgentSession</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>terminal.focus</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>terminal.getAutoRestoreFit</code></td><td>配对桌面主机</td></tr>
+      <tr><td>13</td><td><code>terminal.inspectProcess</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>terminal.isRunningAgent</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>terminal.list</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>terminal.multiplex</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>terminal.openInputSession</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>terminal.read</code></td><td>执行主机</td></tr>
+      <tr><td>19</td><td><code>terminal.rename</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>terminal.send</code></td><td>执行主机</td></tr>
+      <tr><td>21</td><td><code>terminal.setAutoRestoreFit</code></td><td>配对桌面主机</td></tr>
+      <tr><td>22</td><td><code>terminal.setDisplayMode</code></td><td>执行主机</td></tr>
+      <tr><td>23</td><td><code>terminal.subscribe</code></td><td>执行主机</td></tr>
+      <tr><td>24</td><td><code>terminal.unsubscribe</code></td><td>执行主机</td></tr>
+      <tr><td>25</td><td><code>terminal.updateViewport</code></td><td>执行主机</td></tr>
+      <tr><td>26</td><td><code>terminal.wait</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-browser">内置浏览器（browser，22 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>browser.back</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>browser.certificate.proceed</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>browser.dialogAccept</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>browser.dialogDismiss</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>browser.forward</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>browser.goto</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>browser.keyboardInsertText</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>browser.keypress</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>browser.mouseClick</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>browser.mouseDown</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>browser.mouseMove</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>browser.mouseUp</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>browser.mouseWheel</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>browser.pagePromptAnswer</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>browser.profileList</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>browser.reload</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>browser.screencast</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>browser.screencast.ack</code></td><td>执行主机</td></tr>
+      <tr><td>19</td><td><code>browser.screencast.unsubscribe</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>browser.stop</code></td><td>执行主机</td></tr>
+      <tr><td>21</td><td><code>browser.tabCreate</code></td><td>执行主机</td></tr>
+      <tr><td>22</td><td><code>browser.viewport</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-mcpServers">MCP 服务器（mcpServers，22 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>mcpServers.add</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>mcpServers.agentFiles.allow</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>mcpServers.cancelProblems</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>mcpServers.copy</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>mcpServers.details</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>mcpServers.discover</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>mcpServers.list</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>mcpServers.move</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>mcpServers.previewPaste</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>mcpServers.problems</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>mcpServers.remove</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>mcpServers.sessions.restart</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>mcpServers.sessions.stale</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>mcpServers.setAgentEnabled</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>mcpServers.setSharedProcess</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>mcpServers.setWorkspaces</code></td><td>执行主机</td></tr>
+      <tr><td>17</td><td><code>mcpServers.signIn.cancel</code></td><td>执行主机</td></tr>
+      <tr><td>18</td><td><code>mcpServers.signIn.finish</code></td><td>执行主机</td></tr>
+      <tr><td>19</td><td><code>mcpServers.signIn.start</code></td><td>执行主机</td></tr>
+      <tr><td>20</td><td><code>mcpServers.signIn.wait</code></td><td>执行主机</td></tr>
+      <tr><td>21</td><td><code>mcpServers.signOut</code></td><td>执行主机</td></tr>
+      <tr><td>22</td><td><code>mcpServers.update</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-accounts">accounts（accounts，19 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>accounts.antigravityList</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>accounts.antigravitySelect</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>accounts.consumeCodexResetCredit</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>accounts.continueLimitedAgents</code></td><td>配对桌面主机</td></tr>
+      <tr><td>5</td><td><code>accounts.hostSignInCancel</code></td><td>配对桌面主机</td></tr>
+      <tr><td>6</td><td><code>accounts.hostSignInStart</code></td><td>配对桌面主机</td></tr>
+      <tr><td>7</td><td><code>accounts.hostSignInSubmitCode</code></td><td>配对桌面主机</td></tr>
+      <tr><td>8</td><td><code>accounts.hostSignInWait</code></td><td>配对桌面主机</td></tr>
+      <tr><td>9</td><td><code>accounts.list</code></td><td>配对桌面主机</td></tr>
+      <tr><td>10</td><td><code>accounts.renameClaude</code></td><td>配对桌面主机</td></tr>
+      <tr><td>11</td><td><code>accounts.renameCodex</code></td><td>配对桌面主机</td></tr>
+      <tr><td>12</td><td><code>accounts.selectClaude</code></td><td>配对桌面主机</td></tr>
+      <tr><td>13</td><td><code>accounts.selectCodex</code></td><td>配对桌面主机</td></tr>
+      <tr><td>14</td><td><code>accounts.selectCodexForTarget</code></td><td>配对桌面主机</td></tr>
+      <tr><td>15</td><td><code>accounts.selectData</code></td><td>配对桌面主机</td></tr>
+      <tr><td>16</td><td><code>accounts.subscribe</code></td><td>配对桌面主机</td></tr>
+      <tr><td>17</td><td><code>accounts.unsubscribe</code></td><td>配对桌面主机</td></tr>
+      <tr><td>18</td><td><code>accounts.usageLimitedAgents</code></td><td>配对桌面主机</td></tr>
+      <tr><td>19</td><td><code>accounts.useClaudeResetGrant</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-gitlab">GitLab（gitlab，16 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>gitlab.addIssueComment</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>gitlab.addMRComment</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>gitlab.createIssue</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>gitlab.jobTrace</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>gitlab.listAssignableUsers</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>gitlab.listWorkItems</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>gitlab.mergeMR</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>gitlab.resolveMRDiscussion</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>gitlab.retryJob</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>gitlab.todos</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>gitlab.updateIssue</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>gitlab.updateMR</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>gitlab.updateMRReviewers</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>gitlab.updateMRState</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>gitlab.workItemByPath</code></td><td>执行主机</td></tr>
+      <tr><td>16</td><td><code>gitlab.workItemDetails</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-repo">仓库（repo，15 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>repo.add</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>repo.baseRefDefault</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>repo.checkCloneTarget</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>repo.clone</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>repo.cloneCancel</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>repo.cloneCancellable</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>repo.create</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>repo.defaultCreateParent</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>repo.gitAvailable</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>repo.hooks</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>repo.list</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>repo.saveSparsePreset</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>repo.searchRefs</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>repo.sparsePresets</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>repo.update</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-session">会话与标签（session，15 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>session.readTerminalScrollback</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>session.tabs.activate</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>session.tabs.close</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>session.tabs.closeLifecycle</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>session.tabs.createTerminal</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>session.tabs.list</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>session.tabs.listAll</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>session.tabs.move</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>session.tabs.openFile</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>session.tabs.reopenClosed</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>session.tabs.subscribe</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>session.tabs.subscribeAll</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>session.tabs.terminalShellChoices</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>session.tabs.unsubscribe</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>session.tabs.unsubscribeAll</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-worktree">工作树（worktree，15 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>worktree.activate</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>worktree.create</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>worktree.forceDeleteBranch</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>worktree.lineageList</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>worktree.list</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>worktree.listRetiredNames</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>worktree.prefetchCreateBase</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>worktree.ps</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>worktree.resolveMrBase</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>worktree.resolvePrBase</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>worktree.rm</code></td><td>执行主机</td></tr>
+      <tr><td>12</td><td><code>worktree.runApprovedSetup</code></td><td>执行主机</td></tr>
+      <tr><td>13</td><td><code>worktree.set</code></td><td>执行主机</td></tr>
+      <tr><td>14</td><td><code>worktree.show</code></td><td>执行主机</td></tr>
+      <tr><td>15</td><td><code>worktree.sleep</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-orchestration">编排（orchestration，11 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>orchestration.approvalAnswer</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>orchestration.partyLocation</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>orchestration.partyOpen</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>orchestration.workerApprovalsSubscribe</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>orchestration.workerApprovalsUnsubscribe</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>orchestration.workerAutoClose</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>orchestration.workerChatTouch</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>orchestration.workerDockRead</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>orchestration.workerDockSubscribe</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>orchestration.workerKeepOpen</code></td><td>执行主机</td></tr>
+      <tr><td>11</td><td><code>orchestration.workerTerminalUserInput</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-google">google（google，10 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>google.bot.set</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>google.client.export</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>google.client.import</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>google.default.set</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>google.disconnect</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>google.finishSignIn</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>google.signIn.cancel</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>google.signIn.start</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>google.signIn.wait</code></td><td>执行主机</td></tr>
+      <tr><td>10</td><td><code>google.status</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-orcaAccount">Orca 账号（orcaAccount，9 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>orcaAccount.selectOrg</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>orcaAccount.signIn.cancel</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>orcaAccount.signIn.complete</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>orcaAccount.signIn.start</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>orcaAccount.signIn.wait</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>orcaAccount.signOut</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>orcaAccount.status</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>orcaAccount.subscribe</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>orcaAccount.unsubscribe</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-ui">ui（ui，9 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>ui.get</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>ui.getJiraQuickFilters</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>ui.getJiraSavedFilters</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>ui.mutateJiraSavedFilters</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>ui.mutateOrcaHookTrust</code></td><td>配对桌面主机</td></tr>
+      <tr><td>6</td><td><code>ui.recordFeatureInteraction</code></td><td>配对桌面主机</td></tr>
+      <tr><td>7</td><td><code>ui.set</code></td><td>配对桌面主机</td></tr>
+      <tr><td>8</td><td><code>ui.setJiraQuickFilters</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>ui.setWorkspaceNotificationMuted</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-webhooks">webhooks（webhooks，9 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>webhooks.calls</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>webhooks.card</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>webhooks.delete</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>webhooks.list</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>webhooks.pause</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>webhooks.reveal</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>webhooks.rotate</code></td><td>执行主机</td></tr>
+      <tr><td>8</td><td><code>webhooks.sample</code></td><td>执行主机</td></tr>
+      <tr><td>9</td><td><code>webhooks.secret</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-speech">语音（speech，8 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>speech.dictation.cancel</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>speech.dictation.chunk</code></td><td>配对桌面主机</td></tr>
+      <tr><td>3</td><td><code>speech.dictation.finish</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>speech.dictation.setup</code></td><td>配对桌面主机</td></tr>
+      <tr><td>5</td><td><code>speech.dictation.start</code></td><td>配对桌面主机</td></tr>
+      <tr><td>6</td><td><code>speech.models.delete</code></td><td>配对桌面主机</td></tr>
+      <tr><td>7</td><td><code>speech.models.download</code></td><td>配对桌面主机</td></tr>
+      <tr><td>8</td><td><code>speech.models.list</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-agent">智能体（agent，7 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>agent.launch</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>agent.launchReplay</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>agent.list</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>agent.read</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>agent.send</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>agent.show</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>agent.wait</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-automation">自动化（automation，7 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>automation.create</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>automation.delete</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>automation.list</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>automation.runNow</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>automation.runs</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>automation.show</code></td><td>执行主机</td></tr>
+      <tr><td>7</td><td><code>automation.update</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-jira">Jira（jira，7 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>jira.attachmentImage</code></td><td>默认主机</td></tr>
+      <tr><td>2</td><td><code>jira.connect</code></td><td>默认主机</td></tr>
+      <tr><td>3</td><td><code>jira.getIssue</code></td><td>默认主机</td></tr>
+      <tr><td>4</td><td><code>jira.issueComments</code></td><td>默认主机</td></tr>
+      <tr><td>5</td><td><code>jira.listIssues</code></td><td>默认主机</td></tr>
+      <tr><td>6</td><td><code>jira.searchIssues</code></td><td>默认主机</td></tr>
+      <tr><td>7</td><td><code>jira.status</code></td><td>默认主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-pairing">配对（pairing，7 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>pairing.delegatedMobileDevice.createOffer</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>pairing.exchangeTicket</code></td><td>配对桌面主机</td></tr>
+      <tr><td>3</td><td><code>pairing.getDirectEndpoints</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>pairing.getEndpoints</code></td><td>配对桌面主机</td></tr>
+      <tr><td>5</td><td><code>pairing.provisionRelay</code></td><td>配对桌面主机</td></tr>
+      <tr><td>6</td><td><code>pairing.registerDeviceKey</code></td><td>配对桌面主机</td></tr>
+      <tr><td>7</td><td><code>pairing.renewPhonePass</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-agentSessionAttachment">会话附件（agentSessionAttachment，6 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>agentSessionAttachment.read</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>agentSessionAttachment.readTextChunk</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>agentSessionAttachment.uploadAbort</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>agentSessionAttachment.uploadAppend</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>agentSessionAttachment.uploadCommit</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>agentSessionAttachment.uploadStart</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-aiVault">历史会话库（aiVault，6 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>aiVault.listSessions</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>aiVault.prepareSessionHandoffPrompt</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>aiVault.prepareSessionResume</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>aiVault.resolveSessionTitles</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>aiVault.searchSessions</code></td><td>执行主机</td></tr>
+      <tr><td>6</td><td><code>aiVault.searchStatus</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-notifications">通知（notifications，6 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>notifications.getMissedSince</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>notifications.registerPush</code></td><td>配对桌面主机</td></tr>
+      <tr><td>3</td><td><code>notifications.subscribe</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>notifications.testPush</code></td><td>配对桌面主机</td></tr>
+      <tr><td>5</td><td><code>notifications.unregisterPush</code></td><td>配对桌面主机</td></tr>
+      <tr><td>6</td><td><code>notifications.unsubscribe</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-settings">设置（settings，6 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>settings.get</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>settings.getAgentLaunch</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>settings.getTerminalQuickCommands</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>settings.mutateNativeChatSessionOptions</code></td><td>配对桌面主机</td></tr>
+      <tr><td>5</td><td><code>settings.update</code></td><td>配对桌面主机</td></tr>
+      <tr><td>6</td><td><code>settings.updateTerminalQuickCommands</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-clipboard">剪贴板（clipboard，5 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>clipboard.abortImageUpload</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>clipboard.appendImageUploadChunk</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>clipboard.commitImageUpload</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>clipboard.saveImageAsTempFile</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>clipboard.startImageUpload</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-host">主机（host，5 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>host.gitBash.isAvailable</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>host.platform</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>host.pwsh.isAvailable</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>host.wsl.isAvailable</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>host.wsl.listDistros</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-hostedReview">托管评审（hostedReview，5 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>hostedReview.create</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>hostedReview.createStacked</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>hostedReview.detectProvider</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>hostedReview.forBranch</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>hostedReview.getCreationEligibility</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-mobileWeb">移动 Web（mobileWeb，5 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>mobileWeb.bundle.brotliRange</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>mobileWeb.bundle.chunk</code></td><td>配对桌面主机</td></tr>
+      <tr><td>3</td><td><code>mobileWeb.bundle.localeCatalog</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>mobileWeb.bundle.manifest</code></td><td>配对桌面主机</td></tr>
+      <tr><td>5</td><td><code>mobileWeb.bundle.range</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-preflight">前置检查（preflight，5 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>preflight.check</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>preflight.detectAgents</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>preflight.detectRemoteAgents</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>preflight.installedAgents</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>preflight.refreshAgents</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-ssh">SSH（ssh，5 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>ssh.connect</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>ssh.getState</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>ssh.listRemovedTargetLabels</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>ssh.listTargets</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>ssh.listTargetSummaries</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-updater">更新（updater，5 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>updater.check</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>updater.download</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>updater.getStatus</code></td><td>执行主机</td></tr>
+      <tr><td>4</td><td><code>updater.install</code></td><td>执行主机</td></tr>
+      <tr><td>5</td><td><code>updater.restartImpact</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-mobileRelay">云端中继（mobileRelay，4 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>mobileRelay.hosts.list</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>mobileRelay.hosts.unwatchRows</code></td><td>配对桌面主机</td></tr>
+      <tr><td>3</td><td><code>mobileRelay.hosts.worktrees</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>mobileRelay.projectSections</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-sharedBots">共享 bot（sharedBots，4 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>sharedBots.phone.accept</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>sharedBots.phone.decline</code></td><td>配对桌面主机</td></tr>
+      <tr><td>3</td><td><code>sharedBots.phone.list</code></td><td>配对桌面主机</td></tr>
+      <tr><td>4</td><td><code>sharedBots.phone.provision</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-connector">连接器（connector，3 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>connector.slackMirror.post</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>connector.slackMirror.set</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>connector.slackMirror.status</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-folderWorkspace">文件夹工作区（folderWorkspace，3 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>folderWorkspace.create</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>folderWorkspace.delete</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>folderWorkspace.list</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-nativeChat">原生聊天（nativeChat，3 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>nativeChat.readSession</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>nativeChat.subscribe</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>nativeChat.unsubscribe</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-pairedServerAsks">配对服务器请求（pairedServerAsks，3 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>pairedServerAsks.decide</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>pairedServerAsks.list</code></td><td>执行主机</td></tr>
+      <tr><td>3</td><td><code>pairedServerAsks.servers</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-runtime">运行时事件（runtime，3 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>runtime.clientCapabilities.update</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>runtime.clientEvents.subscribe</code></td><td>配对桌面主机</td></tr>
+      <tr><td>3</td><td><code>runtime.clientEvents.unsubscribe</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-agentActivity">智能体活动（agentActivity，2 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>agentActivity.clear</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>agentActivity.setRead</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-agentCliUpdate">智能体 CLI 更新（agentCliUpdate，2 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>agentCliUpdate.check</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>agentCliUpdate.run</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-agentTeams">智能体团队（agentTeams，2 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>agentTeams.prepareLaunch</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>agentTeams.tmuxCompat</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-artifacts">产物（artifacts，2 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>artifacts.mobileAvailability</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>artifacts.mobileList</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-managedServer">托管服务器（managedServer，2 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>managedServer.status</code></td><td>配对桌面主机</td></tr>
+      <tr><td>2</td><td><code>managedServer.update</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-markdown">Markdown（markdown，2 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>markdown.readTab</code></td><td>执行主机</td></tr>
+      <tr><td>2</td><td><code>markdown.saveTab</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-clientWrite">clientWrite（clientWrite，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>clientWrite.answer</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-diagnostics">诊断（diagnostics，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>diagnostics.memory</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-linkPreview">链接预览（linkPreview，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>linkPreview.image</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-project">项目（project，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>project.list</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-projectGroup">项目组（projectGroup，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>projectGroup.list</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-projectHostSetup">项目主机设置（projectHostSetup，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>projectHostSetup.list</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-sidebarInputs">sidebarInputs（sidebarInputs，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>sidebarInputs.repoIcons</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-skills">技能（skills，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>skills.discover</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-stats">统计（stats，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>stats.summary</code></td><td>配对桌面主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="dom-status">状态（status，1 个）</h2>
+    <table>
+      <thead><tr><th>序号</th><th>方法</th><th>路由</th></tr></thead>
+      <tbody>
+      <tr><td>1</td><td><code>status.get</code></td><td>执行主机</td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "orca-harmony-protocol-probe",
+  "private": true,
+  "type": "module",
+  "description": "Minimal legacy E2EE WebSocket probe for Orca mobile RPC (W0 verification)",
+  "scripts": {
+    "probe": "node probe.mjs"
+  },
+  "dependencies": {
+    "tweetnacl": "^1.0.3",
+    "ws": "^8.18.0",
+    "zod": "^4.0.0"
+  }
+}

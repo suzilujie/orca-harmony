@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orca Harmony 设计文档 v0.1</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-3: #334155;
+  --border: #334155;
+  --stroke: #475569;
+  --text: #c9d1d9;
+  --muted: #94a3b8;
+  --dim: #64748b;
+  --title: #e6edf3;
+  --accent: #58a6ff;
+  --code-bg: #0b1220;
+  --warn: #d29922;
+  --print-bg: #ffffff;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+.layout { max-width: 1100px; margin: 0 auto; padding: 36px 24px 88px; }
+@media (min-width: 1320px) { .layout { padding-right: 300px; } }
+.doc-header { border-bottom: 2px solid var(--border); padding-bottom: 16px; margin-bottom: 28px; }
+.doc-header h1 { margin: 0 0 8px; font-size: 30px; color: var(--title); letter-spacing: 0; }
+.meta { color: var(--muted); font-size: 14px; margin: 0; }
+h2 {
+  margin-top: 40px;
+  padding-left: 12px;
+  border-left: 4px solid var(--accent);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+  font-size: 22px;
+  color: var(--title);
+  scroll-margin-top: 16px;
+}
+h3 {
+  margin-top: 26px;
+  padding-left: 10px;
+  border-left: 3px solid var(--stroke);
+  font-size: 18px;
+  color: var(--title);
+}
+h4 { margin: 18px 0 6px; font-size: 16px; color: var(--title); font-weight: 700; }
+p { margin: 10px 0; }
+ul, ol { padding-left: 24px; margin: 10px 0; }
+li { margin: 4px 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: var(--title); }
+code { font-family: Consolas, "Cascadia Code", monospace; font-size: 14px; color: #e6edf3; background: #0b1220; padding: 1px 5px; }
+pre {
+  background: var(--code-bg);
+  border-left: 4px solid var(--stroke);
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #c9d1d9;
+}
+pre code { background: transparent; padding: 0; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: var(--surface-3); color: var(--title); font-weight: 600; }
+td { background: var(--surface); }
+.card {
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  padding: 12px 16px;
+  margin: 14px 0;
+}
+blockquote {
+  margin: 14px 0;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-left: 4px solid var(--warn);
+  color: var(--muted);
+}
+.note { color: var(--muted); font-size: 14px; }
+.toc {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  width: 236px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.toc-title { color: var(--title); font-weight: 700; margin-bottom: 4px; }
+.toc ol { margin: 0; padding-left: 18px; }
+.toc a { color: var(--muted); }
+.toc a:hover { color: var(--title); }
+@media (max-width: 900px) {
+  .toc { position: static; width: auto; max-height: none; margin-bottom: 20px; }
+  .layout { padding: 20px 16px 60px; }
+}
+@media print {
+  :root {
+    --bg: #ffffff;
+    --surface: #f5f5f5;
+    --surface-3: #e5e5e5;
+    --border: #cccccc;
+    --stroke: #999999;
+    --text: #111111;
+    --muted: #333333;
+    --dim: #555555;
+    --title: #000000;
+    --accent: #0b4f9c;
+    --code-bg: #f3f3f3;
+  }
+  body { background: #ffffff; color: #111111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toc { display: none; }
+  .layout { padding: 0 12px; max-width: none; }
+  code, pre { color: #111111; }
+}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="目录">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#positioning">作品定位</a></li>
+    <li><a href="#approach">路线与取舍</a></li>
+    <li><a href="#scope">功能范围</a></li>
+    <li><a href="#synergy">鸿蒙协同场景</a></li>
+    <li><a href="#architecture">技术架构</a></li>
+    <li><a href="#layout">工程目录</a></li>
+    <li><a href="#milestones">里程碑</a></li>
+    <li><a href="#testing">测试与指标</a></li>
+    <li><a href="#deliverables">提交物与合规</a></li>
+    <li><a href="#risks">风险与应对</a></li>
+    <li><a href="#w0">W0 任务清单</a></li>
+    <li><a href="#open-questions">待确认问题</a></li>
+    <li><a href="#revision">修订记录</a></li>
+  </ol>
+</nav>
+
+<div class="layout">
+  <header class="doc-header">
+    <h1>Orca Harmony 设计文档</h1>
+    <p class="meta">版本 v0.1 · 2026-12-27（UTC+8） · 参考项目 orca-main 1.4.214（MIT） · 仓库 orca-harmony</p>
+  </header>
+
+  <h2 id="positioning">1. 作品定位</h2>
+  <p>Orca Harmony 是 orca 的鸿蒙客户端，用它把鸿蒙手机、平板和 2in1 连接到一台运行 orca 的电脑或云主机上，用来查看任务、审批 AI 请求、查看终端与改动差异，并借助鸿蒙的分布式能力做多设备协同。</p>
+  <p>它对应赛题方向二：基于鸿蒙操作系统开发用户级应用程序，包括将其他应用程序移植到鸿蒙操作系统，并充分利用鸿蒙操作系统的功能特性做优化。</p>
+  <div class="card">
+    <p>边界：鸿蒙端只做客户端（client）。orca 的运行时（runtime）留在电脑或 Linux 服务器上，负责项目、工作区、终端、agent 与编排。桌面端与 <code>orcad</code> 不需要改动。</p>
+  </div>
+  <h3>为什么只做客户端</h3>
+  <ul>
+    <li>orca 运行时依赖 Node 24、子进程、伪终端（PTY）、git 与 worktree，鸿蒙应用沙箱里没有这些能力。</li>
+    <li>orca 的架构本来就是“一个运行时、多个客户端”：桌面界面、<code>orca</code> CLI、手机 App 都是连到运行时的客户端（见 <code>docs/ARCHITECTURE.md</code>），鸿蒙端只是补上缺失的第三类客户端。</li>
+    <li>一位同学、约七周时间，做客户端加协同增强能够做完，把核心整体搬迁不现实。</li>
+  </ul>
+
+  <h2 id="approach">2. 路线与取舍</h2>
+  <table>
+    <thead>
+      <tr><th>路线</th><th>做法</th><th>评估</th><th>结论</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>A 原生鸿蒙客户端</td>
+        <td>用 ArkTS / ArkUI 写精简客户端，接入 orca 的远程接口，叠加分布式协同</td>
+        <td>工作量可控；流转、卡片、实况窗、分布式数据对象都能用原生写法实现</td>
+        <td>采用</td>
+      </tr>
+      <tr>
+        <td>B RNOH 移植</td>
+        <td>把现有 React Native 手机端迁到 React Native OpenHarmony</td>
+        <td>手机端依赖 Expo 58、React Native 0.88 与多个原生模块（见 <code>mobile/package.json</code>），鸿蒙端适配风险高；协同能力仍要另写</td>
+        <td>只在 W0 调研，不列入承诺</td>
+      </tr>
+      <tr>
+        <td>C 桌面端移植</td>
+        <td>把 Electron 桌面应用搬上鸿蒙</td>
+        <td>鸿蒙没有 Electron 运行时</td>
+        <td>不可行</td>
+      </tr>
+      <tr>
+        <td>D 网页加载</td>
+        <td>用 ArkWeb 加载网页版</td>
+        <td>一周能演示，但拿不到鸿蒙协同的分</td>
+        <td>仅作降级演示</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">协议基线锁定 orca-main 1.4.214；orca 迭代较快，升级时只改协议层目录。</p>
+
+  <h2 id="scope">3. 功能范围</h2>
+  <table>
+    <thead>
+      <tr><th>级别</th><th>功能</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>P0 必做</td>
+        <td>扫码配对、连接管理、工作区与任务列表、对话查看与审批、停止或继续 AI、终端输出与发指令、diff 查看、本地通知</td>
+        <td>能连、能审批、能看 diff，构成最小可演示版本</td>
+      </tr>
+      <tr>
+        <td>P1</td>
+        <td>diff 行级批注、提交与 PR 草案、任务板、自动任务列表、文件预览</td>
+        <td>座次靠后，P0 稳定后加</td>
+      </tr>
+      <tr>
+        <td>P2 协同增强</td>
+        <td>跨端流转、多端同步草稿、服务卡片、实况窗、碰一碰或扫码组队、跨设备拖拽、语音输入、后台保活、一多布局</td>
+        <td>得分重点，与 P0 并行推进</td>
+      </tr>
+      <tr>
+        <td>不做</td>
+        <td>桌面端内置浏览器、桌面控制、模拟器、worktree 创建、华为 Push Kit 远程推送</td>
+        <td>演示改用局域网本地通知、卡片与实况窗；Push Kit 需要企业资质</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="synergy">4. 鸿蒙协同场景</h2>
+  <table>
+    <thead>
+      <tr><th>场景</th><th>鸿蒙能力</th><th>演示要点</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>手机审批转到平板继续</td>
+        <td>跨端迁移（continuation）、want 参数、分布式数据对象</td>
+        <td>同一会话与草稿跟到另一台设备，不中断</td>
+      </tr>
+      <tr>
+        <td>多端同步评审草稿</td>
+        <td>分布式数据对象（distributedDataObject）</td>
+        <td>手机标注的行与平板上选中 diff 实时一致</td>
+      </tr>
+      <tr>
+        <td>服务卡片与实况窗</td>
+        <td>服务卡片（Form）、实况窗（Live View）</td>
+        <td>桌面卡片显示运行中任务数与待审批数，点开直达</td>
+      </tr>
+      <tr>
+        <td>第二台设备接入</td>
+        <td>碰一碰（tap-to-connect）或扫码、分布式软总线</td>
+        <td>手机与平板连到同一台 orca 主机</td>
+      </tr>
+      <tr>
+        <td>跨设备拖文件</td>
+        <td>跨设备拖拽、系统 Picker</td>
+        <td>平板上的截图直接成为 agent 输入</td>
+      </tr>
+      <tr>
+        <td>语音派指令</td>
+        <td>Core Speech Kit</td>
+        <td>语音转文字后发给 agent</td>
+      </tr>
+      <tr>
+        <td>后台保持连接</td>
+        <td>长时任务（background task）</td>
+        <td>退到后台仍能收到任务完成通知</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="architecture">5. 技术架构</h2>
+<pre><code>鸿蒙设备（手机 / 平板 / 2in1）
+  harmony/ ArkTS 客户端
+    features  页面与业务（工作区、会话、终端、diff、任务）
+    protocol  WebSocket RPC 客户端（消息、心跳、重连、事件）
+    common    网络、配对鉴权、本地存储、主题
+    sync      分布式数据对象、跨端迁移
+    widgets   服务卡片
+        │  局域网 WebSocket 直连
+台机 / 云主机
+  orca 桌面或 orcad（orcad 为无头运行时，可放 Linux 服务器）
+    runtime 项目、工作区、终端、agent、编排
+    子进程：CLI agent、PTY、git</code></pre>
+  <h3>协议接入点</h3>
+  <table>
+    <thead>
+      <tr><th>位置</th><th>用途</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>src/main/runtime/rpc/methods/</code></td><td>RPC 方法定义与参数</td></tr>
+      <tr><td><code>src/main/runtime/rpc/server/runtime-rpc-mobile-method-routing.ts</code></td><td>手机端允许调用的方法路由</td></tr>
+      <tr><td>各方法的 <code>callers.phone</code> 字段</td><td>是否允许手机调用、权限级别</td></tr>
+      <tr><td><code>mobile/</code></td><td>现有移动端实现，配对与加密逻辑的对照源码</td></tr>
+      <tr><td><code>mobile/scripts/mock-server.ts</code>、<code>mobile/rpc-foundation/goldens/</code></td><td>离线联调与回归比对</td></tr>
+      <tr><td><code>cloud/</code></td><td>云端中继与推送，v0.1 不纳入</td></tr>
+    </tbody>
+  </table>
+  <h3>连接与安全</h3>
+  <ul>
+    <li>配对方式与 orca 现有移动端一致：扫描桌面端显示的二维码，得到主机地址、设备令牌与主机公钥，之后再走局域网 WebSocket（默认端口 6768）。</li>
+    <li>密钥与令牌放鸿蒙安全存储，不写明文配置文件；重连、换机、撤销配对在设置页处理。</li>
+    <li>演示与比赛演示不暴露公网；<code>orcad</code> 如需外网访问由运维自行加隧道，不放进客户端承诺。</li>
+  </ul>
+  <h3>演示拓扑</h3>
+  <ul>
+    <li>orca 运行在常开电脑或云主机上；鸿蒙设备与主机在同一局域网。</li>
+    <li>演示当天避免依赖会场网络与临时电脑。</li>
+  </ul>
+
+  <h2 id="layout">6. 工程目录</h2>
+<pre><code>orca-harmony/                  # 已从 orca-main 完整复制的源码基线
+  harmony/                     # DevEco Studio 鸿蒙工程（W0 生成）
+    AppScope/
+    entry/
+      src/main/ets/
+        features/workspaces|sessions|terminal|diff|tasks|settings
+        common/net|auth|store|theme
+        sync/                  # 分布式数据对象、流转
+        widgets/               # 服务卡片
+  tools/                       # 抓包、联调脚本（W0 按需建）
+  docs/harmony/design.html     # 本设计文档
+  LICENSE                      # 保留 orca MIT 许可与版权声明</code></pre>
+
+  <h2 id="milestones">7. 里程碑</h2>
+  <p class="note">前提：1 人加 AI 辅助，每周约 15 到 20 小时。协议摸清、真机签名、多设备联调、录视频与写文档属于不可压缩环节。</p>
+  <table>
+    <thead>
+      <tr><th>周</th><th>目标</th><th>产出</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>W0</td><td>摸清现有手机端配对与通信；DevEco 空工程真机跑通；orca 主机准备</td><td>协议笔记、空工程真机截图</td></tr>
+      <tr><td>W1</td><td>扫码配对、连接重连、工作区列表、本地通知</td><td>首个演示视频片段</td></tr>
+      <tr><td>W2</td><td>会话页、审批、停止与继续、终端查看与发指令</td><td>P0 完成</td></tr>
+      <tr><td>W3</td><td>diff 与文件查看、行级批注、PR 草案查看、手机与平板布局</td><td>对照截图</td></tr>
+      <tr><td>W4</td><td>流转、多端同步草稿、服务卡片</td><td>双设备联调录屏</td></tr>
+      <tr><td>W5</td><td>实况窗、跨设备拖拽、语音、碰一碰配对、后台保活</td><td>协同功能完成</td></tr>
+      <tr><td>W6</td><td>性能与稳定性测试、演示视频、设计文档、README、GitLab 提交（https）</td><td>全部提交物</td></tr>
+    </tbody>
+  </table>
+  <p class="note">时间不足时只保留 P0 加流转与服务卡片，其余砍掉。</p>
+
+  <h2 id="testing">8. 测试与指标</h2>
+  <table>
+    <thead>
+      <tr><th>类别</th><th>内容</th><th>记录方式</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>功能</td><td>P0、P1、P2 清单逐项验收；协同场景单列用例表</td><td>勾选表与截图</td></tr>
+      <tr><td>协同</td><td>流转耗时、局域网草稿同步延迟（目标 200 毫秒内）、前后台切换恢复时间</td><td>录屏与计时记录</td></tr>
+      <tr><td>性能</td><td>冷启动、首屏时间、长列表滑动帧率、大 diff 打开耗时、内存</td><td>DevEco Profiler 截图</td></tr>
+      <tr><td>稳定性</td><td>断网 30 秒自动重连、主机休眠后恢复、多主机切换、后台 30 分钟耗电</td><td>测试记录</td></tr>
+      <tr><td>兼容性</td><td>手机、平板、2in1，深色模式，不同分辨率</td><td>逐设备截图</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="deliverables">9. 提交物与合规</h2>
+  <table>
+    <thead>
+      <tr><th>提交项</th><th>内容</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>完整工程</td><td><code>orca-harmony/</code> 仓库；README 写清 orca 主机准备、配对、鸿蒙端编译与真机运行、https 推送步骤；代码带中文注释</td></tr>
+      <tr><td>设计文档</td><td>本文件；随进展更新架构、协同场景、测试数据</td></tr>
+      <tr><td>过程性资料</td><td>工作日志（<code>works/work-yyyy-MM-dd.log</code>）、GitLab 提交记录、每周录屏与截图</td></tr>
+      <tr><td>演示视频</td><td>3 到 5 分钟，两台鸿蒙设备同框；README 放链接</td></tr>
+      <tr><td>线上仓库</td><td>提交到比赛平台，https 推送</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>orca 为 MIT 许可（Copyright 2026 Lovecast Inc.），保留 <code>LICENSE</code> 与版权声明，修改说明写入 README。</li>
+    <li>不冒用 orca 官方图标与名称；作品名与图标使用自己的标识。</li>
+  </ul>
+
+  <h2 id="risks">10. 风险与应对</h2>
+  <table>
+    <thead>
+      <tr><th>风险</th><th>应对</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>配对与加密细节复杂</td><td>先抓包并对照 <code>mobile/</code> 源码，不在 ArkTS 里猜协议</td></tr>
+      <tr><td>orca 版本迭代快</td><td>锁定 1.4.214；协议层单独成目录，升级只改一层</td></tr>
+      <tr><td>鸿蒙设备不足</td><td>至少一台手机加一台平板才能演示协同，尽早借设备</td></tr>
+      <tr><td>Push 资质、真机签名</td><td>先用局域网本地通知、卡片与实况窗，文档写清取舍</td></tr>
+      <tr><td>时间紧</td><td>按裁剪规则砍 P1、P2 中的功能，保住 P0 与协同演示</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="w0">11. W0 任务清单</h2>
+  <table>
+    <thead>
+      <tr><th>序号</th><th>任务</th><th>完成标准</th><th>状态</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>确认鸿蒙设备（手机、平板、2in1）与可投入时间</td><td>设备清单与每周时间表</td><td>待办</td></tr>
+      <tr><td>2</td><td>准备 orca 主机并跑起 orca（或 orcad），用官方手机端配对成功</td><td>手机端能看到工作区</td><td>待办</td></tr>
+      <tr><td>3</td><td>读 <code>mobile/</code> 的配对与 RPC 代码，整理协议笔记（握手、帧格式、加密、重连）</td><td>一页协议笔记</td><td>待办</td></tr>
+      <tr><td>4</td><td>用 <code>mobile/scripts/mock-server.ts</code> 跑通模拟连接，观察消息帧</td><td>本地抓包记录</td><td>待办</td></tr>
+      <tr><td>5</td><td>装 DevEco Studio，新建 Stage 工程放 <code>harmony/</code>，真机跑通空应用</td><td>真机截图与工程骨架提交</td><td>待办</td></tr>
+      <tr><td>6</td><td>用 orca 现有手机端实连并抓包，与步骤 3 的笔记核对</td><td>实连抓包文件</td><td>待办</td></tr>
+      <tr><td>7</td><td>在比赛 GitLab 建仓库，配置 https 推送，首次提交推上去</td><td>远端有首次提交</td><td>待办</td></tr>
+      <tr><td>8</td><td>建 <code>works/</code> 日志目录与每日记录习惯，确定提交人署名</td><td>日志文件与提交记录</td><td>待办</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="open-questions">12. 待确认问题</h2>
+  <ol>
+    <li>鸿蒙设备情况：手机、平板、2in1 各有几台，是否带 NFC？</li>
+    <li>比赛截止时间，以及这位同学每周可投入时间？</li>
+    <li>orca 主机用哪台电脑、什么系统，能否长期开机或部署 <code>orcad</code>？</li>
+    <li>基线版本锁 1.4.214 是否可行？</li>
+    <li>是否需要华为账号登录与远程推送，还是只做局域网演示？</li>
+  </ol>
+
+  <h2 id="revision">13. 修订记录</h2>
+  <table>
+    <thead>
+      <tr><th>版本</th><th>日期</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>v0.1</td><td>2026-12-27</td><td>初稿：确定参考项目为 orca-main，路线 A，含 W0 清单</td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

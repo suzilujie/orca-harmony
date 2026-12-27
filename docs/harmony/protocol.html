@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orca 移动端通信协议笔记 v0.1</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-3: #334155;
+  --border: #334155;
+  --stroke: #475569;
+  --text: #c9d1d9;
+  --muted: #94a3b8;
+  --dim: #64748b;
+  --title: #e6edf3;
+  --accent: #58a6ff;
+  --code-bg: #0b1220;
+  --warn: #d29922;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+.layout { max-width: 1100px; margin: 0 auto; padding: 36px 24px 88px; }
+@media (min-width: 1320px) { .layout { padding-right: 300px; } }
+.doc-header { border-bottom: 2px solid var(--border); padding-bottom: 16px; margin-bottom: 28px; }
+.doc-header h1 { margin: 0 0 8px; font-size: 28px; color: var(--title); }
+.meta { color: var(--muted); font-size: 14px; margin: 0; }
+h2 {
+  margin-top: 38px;
+  padding-left: 12px;
+  border-left: 4px solid var(--accent);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+  font-size: 21px;
+  color: var(--title);
+  scroll-margin-top: 16px;
+}
+h3 { margin-top: 24px; padding-left: 10px; border-left: 3px solid var(--stroke); font-size: 17px; color: var(--title); }
+p { margin: 10px 0; }
+ul, ol { padding-left: 24px; margin: 10px 0; }
+li { margin: 4px 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { color: var(--title); }
+code { font-family: Consolas, "Cascadia Code", monospace; font-size: 14px; color: #e6edf3; background: #0b1220; padding: 1px 5px; }
+pre {
+  background: var(--code-bg);
+  border-left: 4px solid var(--stroke);
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+pre code { background: transparent; padding: 0; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: var(--surface-3); color: var(--title); font-weight: 600; }
+td { background: var(--surface); }
+.card { background: var(--surface); border-left: 4px solid var(--accent); padding: 12px 16px; margin: 14px 0; }
+blockquote { margin: 14px 0; padding: 10px 14px; background: var(--surface); border-left: 4px solid var(--warn); color: var(--muted); }
+.note { color: var(--muted); font-size: 14px; }
+.toc {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  width: 236px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.toc-title { color: var(--title); font-weight: 700; margin-bottom: 4px; }
+.toc ol { margin: 0; padding-left: 18px; }
+.toc a { color: var(--muted); }
+.toc a:hover { color: var(--title); }
+@media (max-width: 900px) {
+  .toc { position: static; width: auto; max-height: none; margin-bottom: 20px; }
+  .layout { padding: 20px 16px 60px; }
+}
+@media print {
+  :root {
+    --bg: #ffffff; --surface: #f5f5f5; --surface-3: #e5e5e5; --border: #cccccc; --stroke: #999999;
+    --text: #111111; --muted: #333333; --dim: #555555; --title: #000000; --accent: #0b4f9c; --code-bg: #f3f3f3;
+  }
+  body { background: #ffffff; color: #111111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toc { display: none; }
+  .layout { padding: 0 12px; max-width: none; }
+  code, pre { color: #111111; }
+}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="目录">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#overview">连接方式</a></li>
+    <li><a href="#pairing">配对码与配对</a></li>
+    <li><a href="#handshake">加密握手</a></li>
+    <li><a href="#rpc">RPC 帧与流式响应</a></li>
+    <li><a href="#sources">源码对照</a></li>
+    <li><a href="#tools">联调工具</a></li>
+    <li><a href="#todo">待验证项</a></li>
+  </ol>
+</nav>
+
+<div class="layout">
+  <header class="doc-header">
+    <h1>Orca 移动端通信协议笔记</h1>
+    <p class="meta">v0.1 · 2026-12-27 · 依据 orca-harmony 1.4.214 源码整理 · 面向鸿蒙客户端实现</p>
+  </header>
+
+  <h2 id="overview">1. 连接方式</h2>
+  <ul>
+    <li>局域网直连：手机与运行 orca 的电脑同网段，连接 <code>ws://&lt;主机 IP&gt;:6768</code>（端到端加密 WebSocket）。</li>
+    <li>云端中继（relay）：经 orca 云端转发，源码在 <code>cloud/</code>；v0.1 不实现，只做局域网直连。</li>
+    <li>配对成功后，主机地址、设备令牌、主机公钥保存在手机本地，之后直接连 WebSocket。</li>
+  </ul>
+
+  <h2 id="pairing">2. 配对码与配对</h2>
+  <p>桌面端“设置 &gt; 手机”展示二维码，内容为 <code>orca://pair?code=&lt;base64url&gt;</code> 形式（也可为 <code>orca://pair#&lt;code&gt;</code> 或裸 base64url）。解码后是一个 JSON 对象：</p>
+  <table>
+    <thead><tr><th>字段</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td><code>v</code></td><td>配对码版本，当前为 2</td></tr>
+      <tr><td><code>endpoint</code></td><td>主机 WebSocket 地址（如 <code>ws://192.168.x.x:6768</code>）</td></tr>
+      <tr><td><code>deviceToken</code></td><td>配对凭证，握手时用于认证</td></tr>
+      <tr><td><code>publicKeyB64</code></td><td>主机 Curve25519 公钥（base64，32 字节），配对时固定下来防中间人</td></tr>
+      <tr><td><code>pairedDeviceId</code>、<code>scope</code>、<code>relay</code>、<code>hostDescriptor</code></td><td>可选字段；<code>relay</code> 为云端中继信息，本阶段不用</td></tr>
+    </tbody>
+  </table>
+  <p>源码：<code>src/shared/remote-runtime/pairing/mobile-relay-pairing-offer.ts</code>、<code>mobile/src/pairing/pairing.ts</code>。</p>
+  <p>连上之后可调用 <code>pairing.exchange-ticket</code>（主机支持该能力时），手机生成一个仅自己持有、24 字节的随机令牌（hex），换取后二维码里的令牌失效；交换失败则沿用二维码里的令牌。</p>
+  <p class="note">源码：<code>mobile/src/pairing/pairing-ticket-exchange.ts</code>。</p>
+
+  <h2 id="handshake">3. 加密握手</h2>
+  <p>握手分两代：较早的 legacy（v1，基于 NaCl box）和 v2（当前主机默认，legacy 为回退）。W0 先按 legacy 跑通，v2 细节读完后补入。</p>
+  <h3>3.1 legacy 握手步骤</h3>
+  <ol>
+    <li>客户端生成 X25519 密钥对：<code>nacl.box.keyPair()</code>。</li>
+    <li>明文发送首帧：<code>{"type":"e2ee_hello","publicKeyB64":"&lt;客户端公钥&gt;"}</code>。</li>
+    <li>主机明文应答 <code>{"type":"e2ee_ready"}</code>。</li>
+    <li>双方算出共享密钥：<code>nacl.box.before(serverPublicKey, clientSecretKey)</code>（X25519 + HSalsa20）。</li>
+    <li>之后的帧都加密：<code>base64( nonce(24 字节) || nacl.box.after(明文, nonce, sharedKey) )</code>，算法为 XSalsa20-Poly1305。</li>
+    <li>加密发送 <code>{"type":"e2ee_auth","deviceToken":"..."}</code>，主机加密应答 <code>{"type":"e2ee_authenticated"}</code>。</li>
+  </ol>
+  <div class="card">
+    <p>示例帧顺序：<code>e2ee_hello</code>（明文）→ <code>e2ee_ready</code>（明文）→ <code>e2ee_auth</code>（加密）→ <code>e2ee_authenticated</code>（加密）→ 业务 RPC（加密）。</p>
+  </div>
+  <h3>3.2 v2 握手</h3>
+  <p>当前主机默认走 v2，legacy 只作回退。以下字段与编码顺序均对照源码整理，并由 <code>tools/protocol-probe/probe-v2.mjs</code> 实现验证过。</p>
+  <h4>首帧（明文 JSON 文本帧）</h4>
+<pre><code>{
+  "type": "e2ee_hello",
+  "v": 2,
+  "clientPublicKeyB64": "&lt;32 字节 Curve25519 公钥 base64&gt;",
+  "clientNonceB64": "&lt;32 字节随机数 base64&gt;",
+  "capabilities": { "framing": [2], "payloadKinds": ["text", "binary"] },
+  "context": {
+    "protocol": "orca-mobile-e2ee",
+    "initiator": "mobile",
+    "responder": "desktop",
+    "transport": "direct"
+  }
+}</code></pre>
+  <p>可选字段：<code>capabilities.ciphers</code>（不传时主机选 <code>xsalsa20-poly1305</code>）、<code>capabilities.resumeSessionId</code>；<code>context.relayHostId</code> 仅中继时出现。</p>
+  <h4>主机返回（明文 JSON 文本帧）</h4>
+<pre><code>{
+  "type": "e2ee_ready",
+  "v": 2,
+  "desktopPublicKeyB64": "&lt;应与配对码里的公钥一致&gt;",
+  "clientNonceB64": "&lt;回显客户端 nonce&gt;",
+  "desktopNonceB64": "&lt;32 字节随机数&gt;",
+  "selection": { "framing": 2, "payloadKinds": ["text", "binary"] },
+  "context": { ... 与 hello 的 context 相同 ... }
+}</code></pre>
+  <h4>握手记录（transcript）与密钥派生</h4>
+  <ul>
+    <li>字段按固定顺序拼接，每个字段编码为 <code>uint32(字段名长度) || 字段名 || uint32(值长度) || 值</code>，整数为大端。</li>
+    <li>字段顺序：域标识 <code>orca-mobile-e2ee/v2/transcript</code>；hello 的 type、v、client public key、client nonce、capabilities.framing、capabilities.payload-kinds、context（protocol、initiator、responder、transport、relay-host-id，直连时值为空）；ready 的 type、v、desktop public key、client-nonce-echo、desktop-nonce、selection.framing、selection.payload-kinds、context 五项。</li>
+    <li><code>transcriptHash = sha256(transcript)</code>。</li>
+    <li><code>salt = sha256("orca-mobile-e2ee/v2/salt\0" || clientNonce || desktopNonce)</code>，<code>info = "orca-mobile-e2ee/v2/session\0" || transcriptHash</code>。</li>
+    <li><code>sharedSecret = nacl.box.before(desktopPublicKey, clientSecretKey)</code>，对 <code>sharedSecret</code> 做 HKDF-SHA256 取 96 字节，依次切成 <code>mobileToDesktopKey</code>、<code>desktopToMobileKey</code>、<code>sessionId</code>（各 32 字节）。</li>
+  </ul>
+  <h4>加密帧（文本帧内容为二进制帧的 base64）</h4>
+  <ul>
+    <li>明文 = 42 字节头部 + 负载。头部：<code>sessionId</code>(32) || 方向(1 字节，0 为 mobile→desktop，1 为 desktop→mobile) || 负载类型(1 字节，0 为 text，1 为 binary) || 帧计数(8 字节大端，从 0 开始，每个方向各自递增)。</li>
+    <li>nonce(24) = <code>sessionId</code> 前 12 字节 || 版本 2 || 方向 || 负载类型 || 0 || 帧计数(8 字节大端)。</li>
+    <li>密文 = <code>nacl.secretbox(明文, nonce, 对应方向密钥)</code>；帧 = <code>nonce || 密文</code>。打开时先比对 nonce 与头部，再解密。</li>
+    <li>文本负载封在 WebSocket 文本帧里（base64 字符串）；二进制负载封在 WebSocket 二进制帧里。</li>
+    <li>压缩帧（<code>paired-e2ee-compressed-frame.ts</code>）：首字节 <code>0x7a</code> 表示压缩文本，后跟 <code>uint32 原始长度</code> 与压缩字节（服务端用 zlib，移动端用 pako/fflate 的 deflate），单向开启。</li>
+    <li>认证：客户端发加密帧 <code>{"type":"e2ee_auth","v":2,"transcriptHashB64":"&lt;transcriptHash 的 base64&gt;","deviceToken":"..."}</code>；主机回加密帧 <code>{"type":"e2ee_authenticated","v":2,"transcriptHashB64":"..."}</code>，哈希不一致即认证失败并断开。</li>
+    <li>主机拒绝 v2 时以关闭码 4001 断开，客户端回退 legacy；<code>e2ee-v2-host-latch</code> 记录该主机已升级到 v2。</li>
+  </ul>
+  <p class="note">源码：<code>src/shared/remote-runtime/e2ee/mobile-e2ee-v2-contract.ts</code>、<code>paired-e2ee-client-handshake.ts</code>、<code>paired-e2ee-v2-key-schedule.ts</code>、<code>mobile-e2ee-v2-framing.ts</code>、<code>paired-e2ee-compressed-frame.ts</code>、<code>src/main/runtime/rpc/mobile/e2ee/mobile-e2ee-v2-desktop-session.ts</code>。</p>
+
+  <h2 id="rpc">4. RPC 帧与流式响应</h2>
+  <p>认证之后，明文内容都是 JSON 文本，外层套加密帧。</p>
+  <pre><code>请求： { "id": "req-1", "deviceToken": "&lt;令牌&gt;", "method": "worktree.ps", "params": { } }
+响应： { "id": "req-1", "ok": true, "result": { ... }, "_meta": { "runtimeId": "..." } }
+错误： { "id": "req-1", "ok": false, "error": { "code": "...", "message": "..." } }
+流式： { "id": "req-2", "ok": true, "streaming": true, "result": { "type": "data", "chunk": "..." } }</code></pre>
+  <ul>
+    <li>流式响应沿用同一 <code>id</code> 连发多帧；<code>terminal.subscribe</code> 会先推 <code>type: "scrollback"</code>（可带 <code>lines</code>、<code>serialized</code>、<code>rows</code>、<code>cols</code>），随后推 <code>type: "data"</code> 的 <code>chunk</code>。</li>
+    <li>手机端只实现被允许的方法，白名单见 <code>src/main/runtime/rpc/server/runtime-rpc-mobile-method-routing.ts</code> 与各方法的 <code>callers.phone</code>。</li>
+    <li>示例方法：<code>worktree.ps</code>、<code>terminal.list</code>、<code>terminal.create</code>、<code>terminal.subscribe</code>、<code>terminal.send</code>、<code>terminal.read</code>。</li>
+  </ul>
+
+  <h2 id="sources">5. 源码对照</h2>
+  <table>
+    <thead><tr><th>主题</th><th>文件</th></tr></thead>
+    <tbody>
+      <tr><td>参考客户端流程（可直接读）</td><td><code>mobile/scripts/test-subscribe.ts</code></td></tr>
+      <tr><td>模拟主机（仅 legacy E2EE）</td><td><code>mobile/scripts/mock-server.ts</code> 及同目录 <code>mock-server-*.ts</code></td></tr>
+      <tr><td>配对码解析</td><td><code>mobile/src/pairing/pairing.ts</code>、<code>src/shared/remote-runtime/pairing/</code></td></tr>
+      <tr><td>直连帧处理</td><td><code>mobile/src/transport/rpc/direct-socket-framing.ts</code></td></tr>
+      <tr><td>加密原语与工具</td><td><code>mobile/src/transport/encryption/</code>（e2ee.ts、mobile-paired-e2ee-primitives.ts 等）</td></tr>
+      <tr><td>v2 协议契约与密钥派生</td><td><code>src/shared/remote-runtime/e2ee/</code></td></tr>
+      <tr><td>主机端校验与认证</td><td><code>src/main/runtime/rpc/mobile/</code>（e2ee/、mobile-e2ee-early-session.ts）</td></tr>
+      <tr><td>方法白名单</td><td><code>src/main/runtime/rpc/server/runtime-rpc-mobile-method-routing.ts</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="tools">6. 联调工具</h2>
+  <ul>
+    <li><code>tools/protocol-probe/probe.mjs</code>：自写的 legacy（v1）探测脚本，连 <code>mobile/scripts/mock-server.ts</code> 已验证通过（握手、认证、<code>worktree.ps</code>、<code>repo.list</code>）。</li>
+    <li><code>tools/protocol-probe/probe-v2.mjs</code>：自写的 v2 探测脚本，独立实现握手记录、密钥派生、帧加密与认证。</li>
+    <li><code>tools/protocol-probe/host-sim-v2.ts</code>：v2 模拟主机，直接复用 orca 官方主机端会话 <code>DesktopMobileE2EEV2Session</code>；<code>probe-v2.mjs</code> 已对它跑通（握手、认证、两个 RPC，输出 <code>PROBE-V2 OK</code>），用于在真实主机就绪前做交叉验证。</li>
+    <li><code>tools/protocol-probe/build-rpc-catalog.ts</code>：生成手机可调用接口清单 <code>mobile-rpc-catalog.html</code>（662 个方法、58 个领域）。</li>
+    <li><code>mobile/scripts/mock-server.ts</code>：orca 自带的假主机（端口 6768，令牌 <code>mock-device-token</code>，只支持 legacy，收到 v2 hello 回关闭码 4001）。</li>
+    <li><code>mobile/scripts/test-subscribe.ts</code>、<code>mobile/rpc-foundation/goldens/</code>：orca 自带参考客户端与录制样本。</li>
+    <li>依赖（<code>ws</code>、<code>tweetnacl</code>、<code>zod</code>）只装在 <code>tools/protocol-probe/node_modules</code>，运行模拟主机时用环境变量 <code>NODE_PATH</code> 指向它，不动主仓库依赖。</li>
+  </ul>
+
+  <h2 id="todo">7. 待验证项</h2>
+  <table>
+    <thead><tr><th>项</th><th>做法</th><th>状态</th></tr></thead>
+    <tbody>
+      <tr><td>v2 密钥派生与帧格式细节</td><td>已对照源码整理为第 3.2 节，独立实现 probe-v2 并对官方主机会话验证通过</td><td>已完成（模拟主机）</td></tr>
+      <tr><td>真实主机抓包</td><td>用现有手机端连桌面 orca，对照本笔记核对握手与方法帧</td><td>待办</td></tr>
+      <tr><td>鸿蒙端加密库选型</td><td>确认 ArkTS 可用的 Curve25519、XSalsa20-Poly1305（或 AES-256-GCM）与 HKDF-SHA256 / SHA-256 实现</td><td>待办</td></tr>
+      <tr><td>配对后令牌交换是否可用</td><td>看主机 capabilities 是否返回 <code>pairing.exchange-ticket</code></td><td>待办</td></tr>
+      <tr><td>方法白名单清单</td><td>已生成方法清单（<code>mobile-rpc-catalog.html</code>）；参数的字段结构待导出</td><td>部分完成</td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>
