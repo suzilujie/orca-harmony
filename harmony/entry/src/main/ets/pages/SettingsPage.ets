@@ -17,6 +17,7 @@ export struct SettingsPage {
   onReconnect: () => void = () => {};
   onRequestNotifications: () => void = () => {};
   onUnpair: () => void = () => {};
+  onOpenAutomations: () => void = () => {};
 
   private maskToken(token: string): string {
     if (token.length <= 8) {
@@ -206,6 +207,33 @@ export struct SettingsPage {
           }
           .width('100%')
           .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
+        }
+        .width('100%')
+        .backgroundColor(MobileColor.sheetGroup)
+        .borderRadius(MobileRadii.surface)
+
+        Text('更多')
+          .fontSize(MobileType.sectionHeader)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(MobileColor.textSecondary)
+          .width('100%')
+          .margin({ top: MobileSpacing.xl, bottom: MobileSpacing.sm, left: MobileSpacing.xs })
+
+        Column() {
+          Row() {
+            Text('自动任务')
+              .fontSize(MobileType.rowTitle)
+              .fontColor(MobileColor.textPrimary)
+              .layoutWeight(1)
+            Text('›')
+              .fontSize(MobileType.rowTitle)
+              .fontColor(MobileColor.textMuted)
+          }
+          .width('100%')
+          .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+          .onClick((): void => {
+            this.onOpenAutomations();
+          })
         }
         .width('100%')
         .backgroundColor(MobileColor.sheetGroup)

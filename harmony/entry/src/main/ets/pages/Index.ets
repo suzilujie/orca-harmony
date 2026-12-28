@@ -21,8 +21,9 @@ import { DiffPage } from './DiffPage';
 import { SettingsPage } from './SettingsPage';
 import { SessionsPage } from './SessionsPage';
 import { ChatPage } from './ChatPage';
+import { AutomationsPage } from './AutomationsPage';
 
-type AppPage = 'pairing' | 'workspaces' | 'sessions' | 'chat' | 'terminals' | 'terminal' | 'diff' | 'settings';
+type AppPage = 'pairing' | 'workspaces' | 'sessions' | 'chat' | 'terminals' | 'terminal' | 'diff' | 'settings' | 'automations';
 
 @Entry
 @Component
@@ -71,6 +72,10 @@ struct Index {
     }
     if (this.page === 'terminal') {
       this.page = 'terminals';
+      return true;
+    }
+    if (this.page === 'automations') {
+      this.page = 'settings';
       return true;
     }
     if (this.page === 'sessions' || this.page === 'terminals' || this.page === 'diff' || this.page === 'settings') {
@@ -284,6 +289,13 @@ struct Index {
                 this.page = 'workspaces';
               }
             })
+          } else if (this.page === 'automations') {
+            AutomationsPage({
+              controller: this.controller,
+              onBack: (): void => {
+                this.page = 'settings';
+              }
+            })
           } else {
             SettingsPage({
               host: this.pairedHost,
@@ -299,6 +311,9 @@ struct Index {
               },
               onUnpair: (): void => {
                 this.handleUnpair();
+              },
+              onOpenAutomations: (): void => {
+                this.page = 'automations';
               }
             })
           }
