@@ -27,6 +27,7 @@ import terminalBindingTest from './TerminalBinding.test';
 import diffModelsTest from './DiffModels.test';
 import workspaceModelsTest from './WorkspaceModels.test';
 import notificationFeedTest from './NotificationFeed.test';
+import agentSessionProtocolTest from './AgentSessionProtocol.test';
 
 export default function testsuite() {
   abilityTest();
@@ -58,4 +59,5 @@ export default function testsuite() {
   diffModelsTest();
   workspaceModelsTest();
   notificationFeedTest();
+  agentSessionProtocolTest();
 }

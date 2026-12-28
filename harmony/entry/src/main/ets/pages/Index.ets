@@ -19,8 +19,10 @@ import { TerminalsPage } from './TerminalsPage';
 import { TerminalPage } from './TerminalPage';
 import { DiffPage } from './DiffPage';
 import { SettingsPage } from './SettingsPage';
+import { SessionsPage } from './SessionsPage';
+import { ChatPage } from './ChatPage';
 
-type AppPage = 'pairing' | 'workspaces' | 'terminals' | 'terminal' | 'diff' | 'settings';
+type AppPage = 'pairing' | 'workspaces' | 'sessions' | 'chat' | 'terminals' | 'terminal' | 'diff' | 'settings';
 
 @Entry
 @Component
@@ -31,6 +33,9 @@ struct Index {
   @State private connectionError: string = '';
   @State private activeHandle: string = '';
   @State private activeWorktree: string = '';
+  @State private activeSessionId: string = '';
+  @State private activeSessionTitle: string = '';
+  @State private activeSessionAgent: string = '';
   @State private notificationsEnabled: boolean = false;
   private store: PairingStore | null = null;
   private controller: SessionController | null = null;
@@ -60,11 +65,15 @@ struct Index {
 
   /** 系统返回键逐级回退页面；已在配对页或工作区页时交回系统默认处理。 */
   onBackPress(): boolean {
+    if (this.page === 'chat') {
+      this.page = 'sessions';
+      return true;
+    }
     if (this.page === 'terminal') {
       this.page = 'terminals';
       return true;
     }
-    if (this.page === 'terminals' || this.page === 'diff' || this.page === 'settings') {
+    if (this.page === 'sessions' || this.page === 'terminals' || this.page === 'diff' || this.page === 'settings') {
       this.page = 'workspaces';
       return true;
     }
@@ -218,6 +227,10 @@ struct Index {
               controller: this.controller,
               endpoint: this.pairedHost !== null ? this.pairedHost.endpoint : '',
               connectionState: this.connectionState,
+              onOpenSessions: (worktree: string): void => {
+                this.activeWorktree = worktree;
+                this.page = 'sessions';
+              },
               onOpenTerminals: (worktree: string): void => {
                 this.activeWorktree = worktree;
                 this.page = 'terminals';
@@ -225,6 +238,30 @@ struct Index {
               onOpenDiff: (worktree: string): void => {
                 this.activeWorktree = worktree;
                 this.page = 'diff';
+              }
+            })
+          } else if (this.page === 'sessions') {
+            SessionsPage({
+              controller: this.controller,
+              worktree: this.activeWorktree,
+              onOpenSession: (sessionId: string, title: string, agent: string): void => {
+                this.activeSessionId = sessionId;
+                this.activeSessionTitle = title;
+                this.activeSessionAgent = agent;
+                this.page = 'chat';
+              },
+              onBack: (): void => {
+                this.page = 'workspaces';
+              }
+            })
+          } else if (this.page === 'chat') {
+            ChatPage({
+              controller: this.controller,
+              sessionId: this.activeSessionId,
+              title: this.activeSessionTitle,
+              agent: this.activeSessionAgent,
+              onBack: (): void => {
+                this.page = 'sessions';
               }
             })
           } else if (this.page === 'terminals') {

@@ -1,0 +1,404 @@
+/**
+ * 聊天页（chat page）：打开一个智能体会话并订阅它的条目流，把消息、工具调用、审批与提问渲染出来；
+ * 底部输入框发送消息，页头可停止当前回合，审批/提问条目直接点选项回复，被中断的回合可继续。
+ * 视觉对齐官方移动端分组风格：页底分组底色，助手与工具用圆角卡片，用户消息靠右主题蓝气泡。
+ */
+
+import { SessionController } from '../common/session/session-controller';
+import { AgentChatClient } from '../common/agent/agent-chat-client';
+import { ChatRow, PromptOptionRow, visibleRows } from '../common/agent/agent-session-protocol';
+import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+
+@Component
+export struct ChatPage {
+  controller: SessionController | null = null;
+  sessionId: string = '';
+  title: string = '';
+  agent: string = '';
+  onBack: () => void = () => {};
+  @State private rows: ChatRow[] = [];
+  @State private draft: string = '';
+  @State private errorText: string = '';
+  @State private statusText: string = '正在打开会话…';
+  @State private busy: boolean = false;
+  @State private streamOpen: boolean = false;
+  private client: AgentChatClient | null = null;
+
+  aboutToAppear(): void {
+    const controller = this.controller;
+    if (controller === null) {
+      this.statusText = '未连接';
+      return;
+    }
+    let holder: AgentChatClient | null = null;
+    const client = new AgentChatClient(controller.rpc, this.sessionId, {
+      onUpdate: (): void => {
+        const active = holder;
+        if (active === null) {
+          return;
+        }
+        this.rows = active.rows().slice();
+        this.busy = active.isSending();
+        this.streamOpen = true;
+        this.statusText = '';
+      },
+      onError: (message: string): void => {
+        this.streamOpen = false;
+        this.statusText = '';
+        this.errorText = message.indexOf('structured_agent_session_unsupported') >= 0
+          ? '这个会话的智能体不支持手机端结构化对话，请到电脑上查看'
+          : message;
+      },
+      onClosed: (): void => {
+        this.streamOpen = false;
+        this.statusText = '会话流已结束';
+      }
+    });
+    holder = client;
+    this.client = client;
+    client.open();
+  }
+
+  aboutToDisappear(): void {
+    const client = this.client;
+    this.client = null;
+    if (client !== null) {
+      client.close();
+    }
+  }
+
+  private canContinue(): boolean {
+    const rows = this.rows;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (row.kind === 'turn' && row.text.indexOf('interrupt') >= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private lastInterruptedTurnId(): string {
+    const rows = this.rows;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      if (row.kind === 'turn' && row.text.indexOf('interrupt') >= 0) {
+        return row.itemId;
+      }
+    }
+    return '';
+  }
+
+  private sendMessage(): void {
+    const text = this.draft.trim();
+    const client = this.client;
+    if (text.length === 0 || client === null) {
+      return;
+    }
+    this.draft = '';
+    this.errorText = '';
+    this.busy = true;
+    client.send(text).then((message: string): void => {
+      this.busy = client.isSending();
+      if (message.length > 0) {
+        this.errorText = message;
+      }
+    });
+  }
+
+  private stopTurn(): void {
+    const client = this.client;
+    if (client === null) {
+      return;
+    }
+    this.errorText = '';
+    client.cancelTurn().then((message: string): void => {
+      if (message.length > 0) {
+        this.errorText = message;
+      }
+    });
+  }
+
+  private answerOption(row: ChatRow, optionId: string): void {
+    const client = this.client;
+    if (client === null) {
+      return;
+    }
+    this.errorText = '';
+    const request = row.kind === 'approval'
+      ? client.respondApproval(row, optionId)
+      : client.respondQuestion(row, optionId);
+    request.then((message: string): void => {
+      if (message.length > 0) {
+        this.errorText = message;
+      }
+    });
+  }
+
+  private continueTurn(): void {
+    const client = this.client;
+    if (client === null) {
+      return;
+    }
+    const turnItemId = this.lastInterruptedTurnId();
+    if (turnItemId.length === 0) {
+      return;
+    }
+    this.errorText = '';
+    client.continueInterrupted(turnItemId).then((message: string): void => {
+      if (message.length > 0) {
+        this.errorText = message;
+      }
+    });
+  }
+
+  @Builder
+  private promptCard(row: ChatRow) {
+    Column() {
+      Text(row.kind === 'approval' ? '需要你确认' : '智能体提问')
+        .fontSize(MobileType.meta)
+        .fontColor(MobileColor.statusAmberText)
+        .width('100%')
+      Text(row.text)
+        .fontSize(MobileType.rowSubtitle)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(MobileColor.textPrimary)
+        .width('100%')
+        .margin({ top: MobileSpacing.xs })
+      if (row.resolved) {
+        Text(row.resolutionLabel)
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textMuted)
+          .width('100%')
+          .margin({ top: MobileSpacing.xs })
+      } else {
+        Column() {
+          ForEach(row.options, (option: PromptOptionRow) => {
+            Column() {
+              Text(option.label.length > 0 ? option.label : option.id)
+                .fontSize(MobileType.rowSubtitle)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(MobileColor.accentBlue)
+                .width('100%')
+              if (option.description.length > 0) {
+                Text(option.description)
+                  .fontSize(MobileType.meta)
+                  .fontColor(MobileColor.textSecondary)
+                  .width('100%')
+                  .margin({ top: MobileSpacing.xxs })
+              }
+            }
+            .width('100%')
+            .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+            .backgroundColor(MobileColor.bgRaised)
+            .borderRadius(MobileRadii.control)
+            .margin({ top: MobileSpacing.xs })
+            .alignItems(HorizontalAlign.Start)
+            .onClick((): void => {
+              this.answerOption(row, option.id);
+            })
+          }, (option: PromptOptionRow) => option.id)
+        }
+        .width('100%')
+      }
+    }
+    .width('100%')
+    .padding(MobileSpacing.md)
+    .backgroundColor(MobileColor.sheetGroup)
+    .borderRadius(MobileRadii.surface)
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  private rowView(row: ChatRow) {
+    if (row.kind === 'user') {
+      Row() {
+        Text(row.text)
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.onAccent)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+          .backgroundColor(MobileColor.accentBlue)
+          .borderRadius(MobileRadii.surface)
+          .constraintSize({ maxWidth: '82%' })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.End)
+      .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+    } else if (row.kind === 'assistant' || row.kind === 'other') {
+      Text(row.text.length > 0 ? row.text : '（空消息）')
+        .fontSize(MobileType.rowSubtitle)
+        .fontColor(MobileColor.textPrimary)
+        .width('100%')
+        .padding(MobileSpacing.md)
+        .backgroundColor(MobileColor.sheetGroup)
+        .borderRadius(MobileRadii.surface)
+        .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+    } else if (row.kind === 'reasoning') {
+      Column() {
+        Text('思考')
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textMuted)
+          .width('100%')
+        Text(row.text)
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textSecondary)
+          .width('100%')
+          .margin({ top: MobileSpacing.xxs })
+      }
+      .width('100%')
+      .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+      .backgroundColor(MobileColor.sheetGroup)
+      .borderRadius(MobileRadii.surface)
+      .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+      .alignItems(HorizontalAlign.Start)
+    } else if (row.kind === 'tool') {
+      Text(row.text)
+        .fontFamily('monospace')
+        .fontSize(MobileType.meta)
+        .fontColor(MobileColor.textSecondary)
+        .width('100%')
+        .padding(MobileSpacing.md)
+        .backgroundColor(MobileColor.sheetGroup)
+        .borderRadius(MobileRadii.surface)
+        .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+    } else if (row.kind === 'approval' || row.kind === 'question') {
+      Column() {
+        this.promptCard(row)
+      }
+      .width('100%')
+      .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+    } else if (row.kind === 'turn') {
+      Row() {
+        Text(row.text)
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textMuted)
+        Blank()
+        if (row.text.indexOf('interrupt') >= 0) {
+          Text('继续')
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.accentBlue)
+            .onClick((): void => {
+              this.continueTurn();
+            })
+        }
+      }
+      .width('100%')
+      .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+    } else {
+      Text(row.text)
+        .fontSize(MobileType.meta)
+        .fontColor(MobileColor.textMuted)
+        .width('100%')
+        .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+    }
+  }
+
+  build() {
+    Column() {
+      Row() {
+        Text('‹')
+          .fontSize(26)
+          .fontColor(MobileColor.accentBlue)
+          .width(36)
+          .height(36)
+          .textAlign(TextAlign.Center)
+          .onClick((): void => {
+            this.onBack();
+          })
+        Column() {
+          Text(this.title.length > 0 ? this.title : '会话')
+            .fontSize(MobileType.detailTitle)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(MobileColor.textPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text((this.agent.length > 0 ? this.agent + ' · ' : '') + (this.streamOpen ? '已连接' : '未连接'))
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textSecondary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: MobileSpacing.xs })
+        .layoutWeight(1)
+        if (this.streamOpen) {
+          Text('停止')
+            .fontSize(MobileType.rowSubtitle)
+            .fontColor(MobileColor.statusRed)
+            .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+            .onClick((): void => {
+              this.stopTurn();
+            })
+        }
+      }
+      .width('100%')
+      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
+
+      if (this.statusText.length > 0) {
+        Text(this.statusText)
+          .fontSize(MobileType.footnote)
+          .fontColor(MobileColor.textMuted)
+          .width('100%')
+          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
+      }
+
+      if (this.errorText.length > 0) {
+        Text(this.errorText)
+          .fontSize(MobileType.footnote)
+          .fontColor(MobileColor.statusAmberText)
+          .width('100%')
+          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
+      }
+
+      List() {
+        ForEach(visibleRows(this.rows), (row: ChatRow) => {
+          ListItem() {
+            this.rowView(row)
+          }
+        }, (row: ChatRow) => row.itemId + ':' + row.revision.toString())
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xs })
+      .scrollBar(BarState.Off)
+
+      Column() {
+        Row() {
+          TextInput({ placeholder: '给智能体发消息…', text: this.draft })
+            .layoutWeight(1)
+            .height(40)
+            .fontSize(MobileType.rowSubtitle)
+            .fontColor(MobileColor.textPrimary)
+            .placeholderColor(MobileColor.textMuted)
+            .backgroundColor(MobileColor.bgRaised)
+            .borderRadius(MobileRadii.control)
+            .padding({ left: MobileSpacing.md, right: MobileSpacing.md })
+            .caretColor(MobileColor.accentBlue)
+            .onChange((value: string): void => {
+              this.draft = value;
+            })
+          Text(this.busy ? '发送中' : '发送')
+            .fontSize(MobileType.rowSubtitle)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.busy ? MobileColor.textMuted : MobileColor.accentBlue)
+            .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+            .margin({ left: MobileSpacing.xs })
+            .onClick((): void => {
+              if (!this.busy) {
+                this.sendMessage();
+              }
+            })
+        }
+        .width('100%')
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+        .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: { top: 1 }, color: MobileColor.separator })
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(MobileColor.groupedPage)
+    .alignItems(HorizontalAlign.Start)
+  }
+}

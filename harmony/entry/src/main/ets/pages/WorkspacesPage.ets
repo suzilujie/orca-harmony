@@ -15,6 +15,7 @@ export struct WorkspacesPage {
   controller: SessionController | null = null;
   endpoint: string = '';
   @Prop @Watch('onConnectionStateChange') connectionState: DirectConnectionState = 'idle';
+  onOpenSessions: (worktree: string) => void = (_worktree: string): void => {};
   onOpenTerminals: (worktree: string) => void = (_worktree: string): void => {};
   onOpenDiff: (worktree: string) => void = (_worktree: string): void => {};
   @State private worktrees: WorktreeRow[] = [];
@@ -245,6 +246,14 @@ export struct WorkspacesPage {
                 .margin({ top: MobileSpacing.xxs })
 
               Row() {
+                Text('会话')
+                  .fontSize(MobileType.rowSubtitle)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(MobileColor.accentBlue)
+                  .padding({ top: MobileSpacing.xsm, bottom: MobileSpacing.xsm, right: MobileSpacing.lg })
+                  .onClick((): void => {
+                    this.onOpenSessions(row.id);
+                  })
                 Text('终端')
                   .fontSize(MobileType.rowSubtitle)
                   .fontWeight(FontWeight.Medium)
