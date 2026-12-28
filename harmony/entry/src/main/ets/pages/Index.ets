@@ -1,0 +1,284 @@
+/**
+ * 首页（Index）：根导航与配对/会话生命周期。
+ * 启动读取已配对主机，有则直接建连并进工作区；否则进配对页。建连后接上通知订阅与本地通知，
+ * 配对信息存 preferences，撤销配对时清除并回到配对页。
+ */
+
+import { common } from '@kit.AbilityKit';
+import { SessionController } from '../common/session/session-controller';
+import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
+import { PairedHost, PairingStore } from '../common/store/pairing-store';
+import { PreferencesBackend } from '../common/store/preferences-backend';
+import { LocalNotifier } from '../common/notify/local-notifier';
+import { NotificationFeed } from '../common/notify/notification-feed';
+import { TechTheme } from '../common/ui/tech-theme';
+import { BottomNav } from '../components/BottomNav';
+import { PairingPage } from './PairingPage';
+import { WorkspacesPage } from './WorkspacesPage';
+import { TerminalsPage } from './TerminalsPage';
+import { TerminalPage } from './TerminalPage';
+import { DiffPage } from './DiffPage';
+import { SettingsPage } from './SettingsPage';
+
+type AppPage = 'pairing' | 'workspaces' | 'terminals' | 'terminal' | 'diff' | 'settings';
+
+@Entry
+@Component
+struct Index {
+  @State private page: AppPage = 'pairing';
+  @State private pairedHost: PairedHost | null = null;
+  @State private connectionState: DirectConnectionState = 'idle';
+  @State private connectionError: string = '';
+  @State private activeHandle: string = '';
+  @State private activeWorktree: string = '';
+  @State private notificationsEnabled: boolean = false;
+  private store: PairingStore | null = null;
+  private controller: SessionController | null = null;
+  private readonly notifier: LocalNotifier = new LocalNotifier();
+  private feed: NotificationFeed | null = null;
+
+  aboutToAppear(): void {
+    let store: PairingStore | null = null;
+    try {
+      const context = getContext(this) as common.Context;
+      store = new PairingStore(new PreferencesBackend(context));
+    } catch (error) {
+      store = null;
+    }
+    this.store = store;
+    const host = store !== null ? store.load() : null;
+    if (host !== null) {
+      this.startSession(host);
+    } else {
+      this.page = 'pairing';
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.stopSession();
+  }
+
+  /** 系统返回键逐级回退页面；已在配对页或工作区页时交回系统默认处理。 */
+  onBackPress(): boolean {
+    if (this.page === 'terminal') {
+      this.page = 'terminals';
+      return true;
+    }
+    if (this.page === 'terminals' || this.page === 'diff' || this.page === 'settings') {
+      this.page = 'workspaces';
+      return true;
+    }
+    return false;
+  }
+
+  private startSession(host: PairedHost): void {
+    this.stopSession();
+    this.pairedHost = host;
+    this.connectionState = 'connecting';
+    this.connectionError = '';
+    const controller = new SessionController({
+      host: host,
+      onStateChange: (state: DirectConnectionState, error: Error | null): void => {
+        this.connectionState = state;
+        if (error !== null) {
+          this.connectionError = error.message;
+        }
+        this.syncNotificationFeed(state);
+      },
+      onDisconnected: (error: Error): void => {
+        this.connectionError = error.message;
+      }
+    });
+    this.controller = controller;
+    this.feed = new NotificationFeed(controller.rpc, this.notifier, (_note: string): void => {});
+    controller.start();
+    this.page = 'workspaces';
+  }
+
+  private stopSession(): void {
+    const feed = this.feed;
+    this.feed = null;
+    if (feed !== null) {
+      feed.dispose();
+    }
+    const controller = this.controller;
+    this.controller = null;
+    if (controller !== null) {
+      controller.dispose();
+    }
+    this.connectionState = 'stopped';
+  }
+
+  private syncNotificationFeed(state: DirectConnectionState): void {
+    const feed = this.feed;
+    if (feed === null) {
+      return;
+    }
+    if (state === 'connected') {
+      feed.start();
+    } else {
+      feed.stop();
+    }
+  }
+
+  private requestNotifications(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    this.notifier.requestEnable(context).then((enabled: boolean): void => {
+      this.notificationsEnabled = enabled;
+    }, (_error: Object): void => {});
+  }
+
+  private handlePaired(host: PairedHost): void {
+    const store = this.store;
+    if (store !== null) {
+      store.save(host);
+    }
+    this.startSession(host);
+    this.requestNotifications();
+  }
+
+  private handleUnpair(): void {
+    this.stopSession();
+    const store = this.store;
+    if (store !== null) {
+      store.clear();
+    }
+    this.pairedHost = null;
+    this.connectionError = '';
+    this.page = 'pairing';
+  }
+
+  /** 底部标签切换一级页面：终端标签展示全部终端，改动标签未选工作区时由改动页取第一条工作区。 */
+  private handleTab(key: string): void {
+    if (key === 'workspaces') {
+      this.page = 'workspaces';
+      return;
+    }
+    if (key === 'terminals') {
+      this.activeWorktree = '';
+      this.page = 'terminals';
+      return;
+    }
+    if (key === 'diff') {
+      this.page = 'diff';
+      return;
+    }
+    if (key === 'settings') {
+      this.page = 'settings';
+    }
+  }
+
+  private handleReconnect(): void {
+    const controller = this.controller;
+    if (controller === null) {
+      return;
+    }
+    this.connectionError = '';
+    controller.stop();
+    controller.start();
+  }
+
+  private connectionLabel(): string {
+    let base = '未连接';
+    if (this.connectionState === 'connected') {
+      base = '已连接';
+    } else if (this.connectionState === 'connecting') {
+      base = '连接中…';
+    } else if (this.connectionState === 'waiting') {
+      base = '已断开，等待重连';
+    } else if (this.connectionState === 'stopped') {
+      base = '已停止';
+    }
+    if (this.connectionError.length > 0 && this.connectionState !== 'connected') {
+      return base + ' · ' + this.connectionError;
+    }
+    return base;
+  }
+
+  build() {
+    Column() {
+      if (this.page === 'pairing') {
+        PairingPage({
+          onPaired: (host: PairedHost): void => {
+            this.handlePaired(host);
+          }
+        })
+      } else if (this.page === 'terminal') {
+        TerminalPage({
+          controller: this.controller,
+          terminalHandle: this.activeHandle,
+          onBack: (): void => {
+            this.page = 'terminals';
+          }
+        })
+      } else {
+        Column() {
+          if (this.page === 'workspaces') {
+            WorkspacesPage({
+              controller: this.controller,
+              endpoint: this.pairedHost !== null ? this.pairedHost.endpoint : '',
+              connectionState: this.connectionState,
+              onOpenTerminals: (worktree: string): void => {
+                this.activeWorktree = worktree;
+                this.page = 'terminals';
+              },
+              onOpenDiff: (worktree: string): void => {
+                this.activeWorktree = worktree;
+                this.page = 'diff';
+              }
+            })
+          } else if (this.page === 'terminals') {
+            TerminalsPage({
+              controller: this.controller,
+              worktree: this.activeWorktree,
+              onOpenTerminal: (handle: string): void => {
+                this.activeHandle = handle;
+                this.page = 'terminal';
+              },
+              onBack: (): void => {
+                this.page = 'workspaces';
+              }
+            })
+          } else if (this.page === 'diff') {
+            DiffPage({
+              controller: this.controller,
+              initialWorktree: this.activeWorktree,
+              onBack: (): void => {
+                this.page = 'workspaces';
+              }
+            })
+          } else {
+            SettingsPage({
+              host: this.pairedHost,
+              connectionLabel: this.connectionLabel(),
+              connectionState: this.connectionState,
+              notificationsEnabled: this.notificationsEnabled,
+              errorText: this.connectionError,
+              onReconnect: (): void => {
+                this.handleReconnect();
+              },
+              onRequestNotifications: (): void => {
+                this.requestNotifications();
+              },
+              onUnpair: (): void => {
+                this.handleUnpair();
+              }
+            })
+          }
+        }
+        .width('100%')
+        .layoutWeight(1)
+
+        BottomNav({
+          current: this.page,
+          onSelect: (key: string): void => {
+            this.handleTab(key);
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(TechTheme.bg)
+  }
+}

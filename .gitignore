@@ -177,3 +177,6 @@ ci-shards/
 /.build/windows-native-benchmark/
 
 .local/static-analysis-research/
+
+# Gradle local build caches under mobile Android modules.
+**/.gradle/

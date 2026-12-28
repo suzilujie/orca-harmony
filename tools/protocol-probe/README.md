@@ -40,6 +40,21 @@ node tools/protocol-probe/probe-v2.mjs --url ws://127.0.0.1:6769 --token mock-de
 
 成功时依次输出 `handshake: e2ee_ready (v2)`、`auth: e2ee_authenticated (v2)`、`worktree.ps ok`、`repo.list ok`、`PROBE-V2 OK`。
 
+`host-sim-v2.ts` 并用仓库官方主机端逻辑：认证阶段调用 `mobile-e2ee-auth-validation.ts` 的 `authenticateMobileE2EE`（`transport: 'direct'`，按 `hostReadsTokenCapabilities` 读取 `clientCapabilities`），把结果写入 `RuntimeClientCapabilities`，响应再经 `compressMobileE2EEV2Item` 判断是否压缩，日志会打印 `clientCapabilities=...` 与 `reply <method> bytes=... compressed=...`。`worktree.ps` 返回 24 条长路径记录，JSON 约 4.7 KB，超过 1024 字节压缩门槛，便于核对能力协商：客户端带 `transport.compressed-frames.v1` 时日志为 `compressed=true`，`probe-v2.mjs` 不带能力时为 `compressed=false`。另实现 `terminal.subscribe`：以共享 `encodeTerminalStreamFrame` 发 `subscribed`（固定 `streamId` 7）流式文本帧，再发快照（`SnapshotStart`/`SnapshotChunk`/`SnapshotEnd`）、`Resized`、`Output` 二进制终端帧并推 `{"type":"end"}` 结束，`terminal.unsubscribe` 回 `result: null`；`subscribed` 帧另带 `outputAck: true` 与 `streamToken: "host-sim-output-token-1"`，并应答 `terminal.send`（回 `{send:{handle, accepted:true, bytesWritten}}`）与 `terminal.ackOutput`（回 `{credited:true}`，日志打印 token 与 units）；用于鸿蒙端流式订阅、输入发送与输出流控联调。设 `ORCA_HOST_SIM_DROP_AFTER_TERMINAL_SEND=1` 时，每次应答 `terminal.send` 后 50 ms 以 4001 关闭该连接，用于在客户端完成第一轮订阅、输出流控与输入发送之后验证自动重连与重新订阅；重复跑用例时不必重启模拟主机。可用环境变量 `ORCA_HOST_SIM_SECRET_HEX` 固定 32 字节主机私钥，配合 `hdc rport tcp:6769 tcp:6769` 让模拟器里的鸿蒙端连上。
+
+## 中继连接验证
+
+`relay-sim.ts` 模拟中继 cell 与 director，复用官方 `DesktopMobileE2EEV2Session`：校验 `wss://.../v1/connect/<relayHostId>` 升级路径与 `authorization`、`x-orca-e2ee-hello` 头，校验 `relay-auth` 帧并回 `relay-hello`，随后在同一 socket 上完成 E2EE v2 认证，支持 `pairing.getEndpoints`、`pairing.provisionRelay`、`ping`，对 `director-invite` 回 `relay-moved`，对未知凭据回 4401 拒绝。
+
+```powershell
+cd orca-harmony/tools/protocol-probe
+bun relay-sim.ts 6770
+# 另开终端，把模拟器本地 6770 转到宿主 6770
+hdc -t 127.0.0.1:5555 rport tcp:6770 tcp:6770
+```
+
+固定值：`relayHostId=AbCdEfGhIjKlMnOp`、主机公钥 `D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=`、设备令牌 `relay-device-token`、邀请令牌 `relay-invite-test`、director 令牌 `director-invite`、续期令牌为 32 字节 0..31 的 Base64URL（`AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`，哈希 `6oZqdX5MOLq_qBJ8vppAnT4fk6AP8UiP9zX8-Rev_9A`）；`relay-moved` 指向 `https://relay-c2.onorca.dev`、epoch 7。联调时临时用例可连 `http://127.0.0.1:6770`（地址拼接会转成 `ws://`）。
+
 ## 生成接口清单
 
 ```sh

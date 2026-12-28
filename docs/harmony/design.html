@@ -301,12 +301,12 @@ blockquote {
       <tr><td>各方法的 <code>callers.phone</code> 字段</td><td>是否允许手机调用、权限级别</td></tr>
       <tr><td><code>mobile/</code></td><td>现有移动端实现，配对与加密逻辑的对照源码</td></tr>
       <tr><td><code>mobile/scripts/mock-server.ts</code>、<code>mobile/rpc-foundation/goldens/</code></td><td>离线联调与回归比对</td></tr>
-      <tr><td><code>cloud/</code></td><td>云端中继与推送，v0.1 不纳入</td></tr>
+      <tr><td><code>cloud/</code></td><td>云端中继与推送；中继连接层 v0.8 已实现（relay 升级头、relay-auth/relay-hello、E2EE over relay、续期凭据安装确认、director <code>relay-moved</code>），推送未纳入</td></tr>
     </tbody>
   </table>
   <h3>连接与安全</h3>
   <ul>
-    <li>配对方式与 orca 现有移动端一致：扫描桌面端显示的二维码，得到主机地址、设备令牌与主机公钥，之后再走局域网 WebSocket（默认端口 6768）。</li>
+    <li>配对方式与 orca 现有移动端一致：扫描桌面端显示的二维码，得到主机地址、设备令牌与主机公钥，之后再走局域网 WebSocket（默认端口 6768）；配对码带 <code>relay</code> 邀请时也可经云端中继连接（<code>wss://&lt;cell&gt;/v1/connect/&lt;relayHostId&gt;</code>，认证后仍为端到端加密），首次邀请连接后安装续期凭据供重连。</li>
     <li>密钥与令牌放鸿蒙安全存储，不写明文配置文件；重连、换机、撤销配对在设置页处理。</li>
     <li>演示与比赛演示不暴露公网；<code>orcad</code> 如需外网访问由运维自行加隧道，不放进客户端承诺。</li>
   </ul>
