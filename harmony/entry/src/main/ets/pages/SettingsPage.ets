@@ -123,6 +123,19 @@ export struct SettingsPage {
         if (this.host !== null) {
           Column() {
             Row() {
+              Text('连接方式')
+                .fontSize(MobileType.rowTitle)
+                .fontColor(MobileColor.textPrimary)
+                .layoutWeight(1)
+              Text(this.host.relay !== undefined ? '云端中继' : '局域网直连')
+                .fontSize(MobileType.rowSubtitle)
+                .fontColor(MobileColor.textSecondary)
+            }
+            .width('100%')
+            .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+            .border({ width: { bottom: 1 }, color: MobileColor.separator })
+
+            Row() {
               Text('地址')
                 .fontSize(MobileType.rowTitle)
                 .fontColor(MobileColor.textPrimary)

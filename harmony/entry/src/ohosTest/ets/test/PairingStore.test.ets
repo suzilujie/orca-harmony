@@ -60,6 +60,70 @@ export default function pairingStoreTest() {
       expect(loaded !== null).assertTrue();
       if (loaded !== null) {
         expect(loaded.savedAt).assertEqual(0);
+        expect(loaded.relay === undefined).assertTrue();
+      }
+    });
+
+    it('round_trips_relay_endpoint_and_resume_without_persisting_invite', 0, () => {
+      const backend = new MemoryKeyValueBackend();
+      const store = new PairingStore(backend);
+      const host = sampleHost();
+      host.relay = {
+        relayHostId: 'AbCdEfGhIjKlMnOp',
+        cellUrl: 'https://cell.example.com',
+        directorUrl: 'https://director.example.com',
+        assignmentEpoch: 7
+      };
+      host.relayInvite = { token: 'invite-token', expiresAt: 1800000000000 };
+      host.relayResume = {
+        token: 'resume-token',
+        hash: 'resume-hash',
+        version: 2,
+        expiresAt: 1900000000000
+      };
+      store.save(host);
+      const raw = backend.get('paired-host-v1');
+      expect(raw !== null).assertTrue();
+      if (raw !== null) {
+        expect(raw.indexOf('relayInvite') < 0).assertTrue();
+        expect(raw.indexOf('invite-token') < 0).assertTrue();
+      }
+      const loaded = store.load();
+      expect(loaded !== null).assertTrue();
+      if (loaded !== null) {
+        expect(loaded.relayInvite === undefined).assertTrue();
+        expect(loaded.relay !== undefined).assertTrue();
+        expect(loaded.relayResume !== undefined).assertTrue();
+        if (loaded.relay !== undefined && loaded.relayResume !== undefined) {
+          expect(loaded.relay.relayHostId).assertEqual('AbCdEfGhIjKlMnOp');
+          expect(loaded.relay.cellUrl).assertEqual('https://cell.example.com');
+          expect(loaded.relay.assignmentEpoch).assertEqual(7);
+          expect(loaded.relayResume.token).assertEqual('resume-token');
+          expect(loaded.relayResume.version).assertEqual(2);
+          expect(loaded.relayResume.expiresAt).assertEqual(1900000000000);
+        }
+      }
+    });
+
+    it('drops_invalid_relay_fields_but_keeps_direct_host', 0, () => {
+      const backend = new MemoryKeyValueBackend();
+      const store = new PairingStore(backend, 'k');
+      backend.set('k', '{"endpoint":"ws://x","deviceToken":"t","hostPublicKeyB64":"pk",' +
+        '"relay":{"relayHostId":"h","cellUrl":"c"},"relayResume":{"token":"tk"}}');
+      const loaded = store.load();
+      expect(loaded !== null).assertTrue();
+      if (loaded !== null) {
+        expect(loaded.relay === undefined).assertTrue();
+        expect(loaded.relayResume === undefined).assertTrue();
+      }
+      backend.set('k', '{"endpoint":"ws://x","deviceToken":"t","hostPublicKeyB64":"pk",' +
+        '"relay":{"relayHostId":"h","cellUrl":"c","directorUrl":"d","assignmentEpoch":3},' +
+        '"relayResume":{"token":"tk","hash":"hs"}}');
+      const partial = store.load();
+      expect(partial !== null).assertTrue();
+      if (partial !== null) {
+        expect(partial.relay !== undefined).assertTrue();
+        expect(partial.relayResume === undefined).assertTrue();
       }
     });
   });

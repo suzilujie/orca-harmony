@@ -9,6 +9,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { parsePairingCodeDetailed } from '../common/pairing/pairing-code';
 import { hostFromPairingOffer } from '../common/session/offer-adapter';
+import { refineRelayEndpointWithDirector } from '../common/session/relay-session';
 import { PairedHost } from '../common/store/pairing-store';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
@@ -37,8 +38,21 @@ export struct PairingPage {
       this.message = outcome.error !== null ? outcome.error : '配对码无法使用';
       return;
     }
+    const host = outcome.host;
+    if (host.relay !== undefined && host.relayInvite !== undefined) {
+      // 中继配对：先请 director 解析是否有更新节点，失败则回落配对码里的节点。
+      this.message = '正在解析中继节点…';
+      refineRelayEndpointWithDirector(host).then((resolved: PairedHost): void => {
+        this.message = '';
+        this.onPaired(resolved);
+      }, (_error: Object): void => {
+        this.message = '';
+        this.onPaired(host);
+      });
+      return;
+    }
     this.message = '';
-    this.onPaired(outcome.host);
+    this.onPaired(host);
   }
 
   private scanAndConnect(): void {

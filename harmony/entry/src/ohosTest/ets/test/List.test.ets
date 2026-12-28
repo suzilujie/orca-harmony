@@ -15,6 +15,7 @@ import relayProtocolTest from './RelayProtocol.test';
 import relayDirectorTest from './RelayDirector.test';
 import relayE2eeLinkTest from './RelayE2eeLink.test';
 import relayCredentialTest from './RelayCredential.test';
+import relaySessionTest from './RelaySession.test';
 import terminalEmulatorTest from './TerminalEmulator.test';
 import terminalInputTest from './TerminalInput.test';
 import terminalRenderTest from './TerminalRender.test';
@@ -52,6 +53,7 @@ export default function testsuite() {
   relayDirectorTest();
   relayE2eeLinkTest();
   relayCredentialTest();
+  relaySessionTest();
   terminalEmulatorTest();
   terminalInputTest();
   terminalRenderTest();

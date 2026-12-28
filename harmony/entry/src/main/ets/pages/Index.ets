@@ -139,6 +139,16 @@ struct Index {
       },
       onDisconnected: (error: Error): void => {
         this.connectionError = error.message;
+      },
+      onHostUpdated: (updated: PairedHost): void => {
+        this.pairedHost = updated;
+        const store = this.store;
+        if (store !== null) {
+          try {
+            store.save(updated);
+          } catch (error) {
+          }
+        }
       }
     });
     this.controller = controller;

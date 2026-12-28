@@ -82,7 +82,7 @@ export default function notificationFeedTest() {
   });
 
   describe('OfferAdapter', () => {
-    it('maps_direct_offer_and_rejects_relay_or_bad_endpoint', 0, () => {
+    it('maps_direct_and_relay_offers_and_rejects_bad_endpoint', 0, () => {
       const offer: PairingOffer = {
         v: 2,
         endpoint: 'ws://192.168.1.20:6769',
@@ -123,9 +123,18 @@ export default function notificationFeedTest() {
           inviteExpiresAt: 9999999999999
         }
       };
-      const relayOutcome = hostFromPairingOffer(relayOffer);
-      expect(relayOutcome.host === null).assertTrue();
-      expect(relayOutcome.error !== null).assertTrue();
+      const relayOutcome = hostFromPairingOffer(relayOffer, 1234);
+      expect(relayOutcome.error === null).assertTrue();
+      expect(relayOutcome.host !== null).assertTrue();
+      if (relayOutcome.host !== null) {
+        expect(relayOutcome.host.relay !== undefined).assertTrue();
+        expect(relayOutcome.host.relayInvite !== undefined).assertTrue();
+        if (relayOutcome.host.relay !== undefined && relayOutcome.host.relayInvite !== undefined) {
+          expect(relayOutcome.host.relay.cellUrl).assertEqual('https://cell.example');
+          expect(relayOutcome.host.relayInvite.token).assertEqual('i1');
+          expect(relayOutcome.host.relayInvite.expiresAt).assertEqual(9999999999999);
+        }
+      }
     });
   });
 }
