@@ -22,6 +22,7 @@ import { LocalNotifier } from '../common/notify/local-notifier';
 import { NotificationFeed } from '../common/notify/notification-feed';
 import { MobileColor, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { MASTER_COLUMN_WIDTH, WideLayoutWatcher } from '../common/ui/breakpoints';
+import { sessionPlaceholderTitle } from '../common/workspace/display-names';
 import { BottomNav } from '../components/BottomNav';
 import { SideNav } from '../components/SideNav';
 import { PairingPage } from './PairingPage';
@@ -279,7 +280,7 @@ struct Index {
     }
     this.activeWorktree = last.worktree;
     this.activeSessionId = last.sessionId;
-    this.activeSessionTitle = last.title;
+    this.activeSessionTitle = sessionPlaceholderTitle(last.sessionId);
     this.activeSessionAgent = last.agent;
     this.page = 'chat';
   }
@@ -306,10 +307,10 @@ struct Index {
     this.pendingHandoff = null;
     this.activeWorktree = state.worktree;
     this.activeSessionId = state.sessionId;
-    this.activeSessionTitle = state.title;
+    this.activeSessionTitle = sessionPlaceholderTitle(state.sessionId);
     this.activeSessionAgent = state.agent;
     this.page = 'chat';
-    this.rememberSession(state.sessionId, state.title, state.agent);
+    this.rememberSession(state.sessionId, this.activeSessionTitle, state.agent);
     return true;
   }
 

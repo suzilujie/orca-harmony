@@ -34,6 +34,7 @@ import agentSessionProtocolTest from './AgentSessionProtocol.test';
 import agentChatClientTest from './AgentChatClient.test';
 import automationAndFilesTest from './AutomationAndFiles.test';
 import reviewDraftTest from './ReviewDraft.test';
+import displayNamesTest from './DisplayNames.test';
 
 export default function testsuite() {
   abilityTest();
@@ -72,4 +73,5 @@ export default function testsuite() {
   agentChatClientTest();
   automationAndFilesTest();
   reviewDraftTest();
+  displayNamesTest();
 }

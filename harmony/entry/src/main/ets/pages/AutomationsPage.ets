@@ -1,7 +1,9 @@
 /**
  * 自动任务页（automations page）：展示主机上归属当前设备的自动任务（automation.list），
  * 支持启用 / 停用（automation.update 的 enabled 字段）与立即运行（automation.runNow），
- * 显示名称、启用状态、触发节奏、下次运行时间与最近一次运行状态。视觉同其他分组列表页。
+ * 显示名称、启用状态、触发节奏、下次运行时间与最近一次运行状态。
+ * 视觉沿用子页统一设计稿：DetailBar 顶栏 + 扁平白卡列表，启用/停用改绿/灰 tint 徽标，
+ * 操作文字统一（立即运行保留红色主操作），首次加载骨架行，空态带刷新按钮，错误琥珀条带重试。
  */
 
 import { SessionController } from '../common/session/session-controller';
@@ -13,6 +15,8 @@ import {
 } from '../common/automation/automation-models';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
+import { DetailBar } from '../components/DetailBar';
+import { EmptyState, NoticeBanner, SkeletonRows } from '../components/StateViews';
 
 interface AutomationListParams {
   selector?: Object;
@@ -40,7 +44,10 @@ export struct AutomationsPage {
   controller: SessionController | null = null;
   onBack: () => void = () => {};
   @State private rows: AutomationRow[] = [];
-  @State private message: string = '正在加载…';
+  /** 首次加载（列表为空）显示骨架行 */
+  @State private loading: boolean = false;
+  @State private refreshing: boolean = false;
+  @State private loadError: string = '';
   @State private notice: string = '';
   @State private busyId: string = '';
 
@@ -51,17 +58,27 @@ export struct AutomationsPage {
   private refresh(): void {
     const controller = this.controller;
     if (controller === null) {
-      this.message = '未连接';
+      this.loadError = '未连接';
+      this.loading = false;
+      this.refreshing = false;
       return;
     }
-    this.message = '正在加载…';
+    const firstLoad = this.rows.length === 0;
+    this.loadError = '';
+    if (firstLoad) {
+      this.loading = true;
+    } else {
+      this.refreshing = true;
+    }
     const params: AutomationListParams = {};
     controller.rpc.request('automation.list', params).then((result: Object | null): void => {
-      const rows = parseAutomationList(result);
-      this.rows = rows;
-      this.message = rows.length === 0 ? '还没有归属这台设备的自动任务' : '';
+      this.rows = parseAutomationList(result);
+      this.loading = false;
+      this.refreshing = false;
     }, (error: Object): void => {
-      this.message = '加载自动任务失败：' + (error as Error).message;
+      this.loading = false;
+      this.refreshing = false;
+      this.loadError = '加载自动任务失败：' + (error as Error).message;
     });
   }
 
@@ -103,7 +120,14 @@ export struct AutomationsPage {
     });
   }
 
-  private subtitle(row: AutomationRow): string {
+  private subtitle(): string {
+    if (this.loading && this.rows.length === 0) {
+      return '正在读取…';
+    }
+    return this.rows.length.toString() + ' 个任务';
+  }
+
+  private pageSubtitle(row: AutomationRow): string {
     const schedule = describeSchedule(row.rrule);
     const next = row.enabled && row.nextRunAt > 0 ? ' · 下次 ' + formatLocalTime(row.nextRunAt) : '';
     const agent = row.agentId.length > 0 ? row.agentId + ' · ' : '';
@@ -122,141 +146,187 @@ export struct AutomationsPage {
     return '上次 ' + status + at;
   }
 
-  build() {
+  private noticeTone(): string {
+    return this.notice.indexOf('失败') >= 0 ? 'amber' : 'green';
+  }
+
+  private showSkeleton(): boolean {
+    return this.loading && this.rows.length === 0 && this.loadError.length === 0;
+  }
+
+  private showEmpty(): boolean {
+    return !this.showSkeleton() && this.rows.length === 0 && this.loadError.length === 0;
+  }
+
+  @Builder
+  private automationRow(row: AutomationRow, index: number) {
     Column() {
-      Row() {
-        Text('‹')
-          .fontSize(26)
-          .fontColor(MobileColor.accentBlue)
-          .width(36)
-          .height(36)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => {
-            this.onBack();
-          })
-        Column() {
-          Text('自动任务')
-            .fontSize(MobileType.detailTitle)
-            .fontWeight(FontWeight.Bold)
+      Column() {
+        Row() {
+          Text(row.name.length > 0 ? row.name : row.id)
+            .fontSize(MobileType.rowTitle)
+            .fontWeight(FontWeight.Medium)
             .fontColor(MobileColor.textPrimary)
-          Text(this.rows.length.toString() + ' 个任务')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          Text(row.enabled ? '启用' : '停用')
+            .fontSize(MobileType.badge)
+            .fontWeight(row.enabled ? FontWeight.Medium : FontWeight.Normal)
+            .fontColor(row.enabled ? MobileColor.statusGreen : MobileColor.textMuted)
+            .backgroundColor(row.enabled ? MobileColor.statusGreenTint : MobileColor.bgRaised)
+            .padding({ left: MobileSpacing.xsm, right: MobileSpacing.xsm, top: 3, bottom: 3 })
+            .borderRadius(MobileRadii.pill)
+            .margin({ left: MobileSpacing.sm })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+
+        Text(this.pageSubtitle(row))
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textSecondary)
+          .width('100%')
+          .margin({ top: MobileSpacing.xxs })
+        Text(this.lastRunText(row))
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textMuted)
+          .width('100%')
+          .margin({ top: MobileSpacing.xxs })
+        if (row.prompt.length > 0) {
+          Text(row.prompt)
             .fontSize(MobileType.meta)
             .fontColor(MobileColor.textSecondary)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+            .margin({ top: MobileSpacing.xs })
         }
-        .alignItems(HorizontalAlign.Start)
-        .margin({ left: MobileSpacing.xs })
-        .layoutWeight(1)
-        Text('刷新')
-          .fontSize(MobileType.rowSubtitle)
-          .fontColor(MobileColor.accentBlue)
-          .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-          .onClick((): void => {
-            this.refresh();
-          })
+        Row() {
+          Text(row.enabled ? '停用' : '启用')
+            .fontSize(MobileType.meta)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.busyId.length > 0 && this.busyId !== row.id
+              ? MobileColor.textMuted : MobileColor.textSecondary)
+            .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs, right: MobileSpacing.md })
+            .onClick((): void => {
+              this.setEnabled(row, !row.enabled);
+            })
+          Text('立即运行')
+            .fontSize(MobileType.meta)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.busyId.length > 0 && this.busyId !== row.id
+              ? MobileColor.textMuted : MobileColor.brandRed)
+            .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+            .onClick((): void => {
+              this.runNow(row);
+            })
+          if (this.busyId === row.id) {
+            Text('处理中…')
+              .fontSize(MobileType.meta)
+              .fontColor(MobileColor.textMuted)
+              .margin({ left: MobileSpacing.sm })
+          }
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .margin({ top: MobileSpacing.xs })
       }
       .width('100%')
-      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
 
-      if (this.message.length > 0) {
-        Text(this.message)
-          .fontSize(MobileType.footnote)
-          .fontColor(this.rows.length === 0 ? MobileColor.textMuted : MobileColor.statusAmberText)
+      if (index < this.rows.length - 1) {
+        Row()
           .width('100%')
-          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
+          .height(1)
+          .backgroundColor(MobileColor.separator)
+      }
+    }
+    .width('100%')
+  }
+
+  build() {
+    Column() {
+      DetailBar({
+        title: '自动任务',
+        subtitle: this.subtitle(),
+        showBack: true,
+        onBack: (): void => {
+          this.onBack();
+        },
+        refreshable: true,
+        refreshing: this.loading || this.refreshing,
+        refreshEnabled: !this.loading && !this.refreshing,
+        onRefresh: (): void => {
+          this.refresh();
+        }
+      })
+
+      if (this.loadError.length > 0) {
+        Column() {
+          NoticeBanner({
+            text: this.loadError,
+            tone: 'amber',
+            actionLabel: '重试',
+            onAction: (): void => {
+              this.refresh();
+            }
+          })
+        }
+        .width('100%')
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xs })
       }
 
       if (this.notice.length > 0) {
-        Text(this.notice)
-          .fontSize(MobileType.footnote)
-          .fontColor(this.notice.indexOf('失败') >= 0 ? MobileColor.statusRed : MobileColor.statusGreen)
-          .width('100%')
-          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xs })
+        Column() {
+          NoticeBanner({ text: this.notice, tone: this.noticeTone() })
+        }
+        .width('100%')
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xs })
       }
 
-      if (this.rows.length > 0) {
+      if (this.showSkeleton()) {
+        Column() {
+          SkeletonRows()
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
+      } else if (this.rows.length > 0) {
         List() {
           ListItem() {
             Column() {
               ForEach(this.rows, (row: AutomationRow, index: number) => {
-                Column() {
-                  Row() {
-                    Text(row.name.length > 0 ? row.name : row.id)
-                      .fontSize(MobileType.rowTitle)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor(MobileColor.textPrimary)
-                      .maxLines(1)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .layoutWeight(1)
-                    Text(row.enabled ? '启用' : '停用')
-                      .fontSize(MobileType.meta)
-                      .fontColor(row.enabled ? MobileColor.statusGreen : MobileColor.textMuted)
-                  }
-                  .width('100%')
-                  Text(this.subtitle(row))
-                    .fontSize(MobileType.meta)
-                    .fontColor(MobileColor.textSecondary)
-                    .width('100%')
-                    .margin({ top: MobileSpacing.xxs })
-                  Text(this.lastRunText(row))
-                    .fontSize(MobileType.meta)
-                    .fontColor(MobileColor.textMuted)
-                    .width('100%')
-                    .margin({ top: MobileSpacing.xxs })
-                  if (row.prompt.length > 0) {
-                    Text(row.prompt)
-                      .fontSize(MobileType.meta)
-                      .fontColor(MobileColor.textSecondary)
-                      .maxLines(2)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .width('100%')
-                      .margin({ top: MobileSpacing.xs })
-                  }
-                  Row() {
-                    Text(row.enabled ? '停用' : '启用')
-                      .fontSize(MobileType.meta)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor(this.busyId.length > 0 && this.busyId !== row.id
-                        ? MobileColor.textMuted
-                        : (row.enabled ? MobileColor.statusAmberText : MobileColor.statusGreen))
-                      .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs, right: MobileSpacing.md })
-                      .onClick((): void => {
-                        this.setEnabled(row, !row.enabled);
-                      })
-                    Text('立即运行')
-                      .fontSize(MobileType.meta)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor(this.busyId.length > 0 && this.busyId !== row.id
-                        ? MobileColor.textMuted
-                        : MobileColor.accentBlue)
-                      .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
-                      .onClick((): void => {
-                        this.runNow(row);
-                      })
-                    if (this.busyId === row.id) {
-                      Text('处理中…')
-                        .fontSize(MobileType.meta)
-                        .fontColor(MobileColor.textMuted)
-                        .margin({ left: MobileSpacing.sm })
-                    }
-                  }
-                  .width('100%')
-                  .margin({ top: MobileSpacing.xs })
-                }
-                .width('100%')
-                .alignItems(HorizontalAlign.Start)
-                .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
-                .border({ width: { bottom: index < this.rows.length - 1 ? 1 : 0 }, color: MobileColor.separator })
+                this.automationRow(row, index);
               }, (row: AutomationRow) => row.id)
             }
             .width('100%')
             .backgroundColor(MobileColor.sheetGroup)
+            .border({ width: 1, color: MobileColor.separator })
             .borderRadius(MobileRadii.surface)
+            .clip(true)
           }
         }
         .width('100%')
         .layoutWeight(1)
         .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
         .scrollBar(BarState.Off)
+      } else if (this.showEmpty()) {
+        Column() {
+          EmptyState({
+            title: '还没有归属这台设备的自动任务',
+            hint: '在桌面端为该设备创建或分配自动任务后刷新',
+            actionLabel: '刷新',
+            actionPrimary: true,
+            onAction: (): void => {
+              this.refresh();
+            }
+          })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .padding({ bottom: 60 })
       } else {
         Blank().layoutWeight(1)
       }

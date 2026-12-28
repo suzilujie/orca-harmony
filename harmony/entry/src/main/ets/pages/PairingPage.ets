@@ -1,6 +1,7 @@
 /**
  * 配对页（pairing page）：扫码或将配对码粘贴到输入区，解析出主机地址、设备令牌与主机公钥后交给上层保存并建连。
- * 布局与视觉对齐官方移动端：原生表单风格、主题色主按钮、分组输入区，无渐变与装饰性 HUD。
+ * 布局与视觉沿用子页统一设计稿：页头小星标 + 「Orca · Harmony」标识、唯一红色填充主按钮、次级按钮中性描边；
+ * 配对错误保留红 tint 左侧红条，中继解析进度改普通中性提示条。
  * 支持 orca://pair?code=... 链接、完整配对码与纯 Base64URL 码；解析失败在输入卡片内按主机端同款原因提示。
  */
 
@@ -14,12 +15,15 @@ import { PairedHost } from '../common/store/pairing-store';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 import { BrandMark } from '../components/BrandMark';
+import { NoticeBanner } from '../components/StateViews';
 
 @Component
 export struct PairingPage {
   onPaired: (host: PairedHost) => void = (_host: PairedHost): void => {};
   @State private codeText: string = '';
   @State private message: string = '';
+  /** 中性进度提示（如「正在解析中继节点…」），不占用红色错误条 */
+  @State private info: string = '';
 
   private submitCode(text: string): void {
     const trimmed = text.trim();
@@ -41,12 +45,13 @@ export struct PairingPage {
     const host = outcome.host;
     if (host.relay !== undefined && host.relayInvite !== undefined) {
       // 中继配对：先请 director 解析是否有更新节点，失败则回落配对码里的节点。
-      this.message = '正在解析中继节点…';
+      this.message = '';
+      this.info = '正在解析中继节点…';
       refineRelayEndpointWithDirector(host).then((resolved: PairedHost): void => {
-        this.message = '';
+        this.info = '';
         this.onPaired(resolved);
       }, (_error: Object): void => {
-        this.message = '';
+        this.info = '';
         this.onPaired(host);
       });
       return;
@@ -103,8 +108,13 @@ export struct PairingPage {
     Column() {
       Column() {
         Row() {
-          BrandMark({ markSize: 44 })
+          BrandMark({ markSize: 36 })
+          Text('Orca · Harmony')
+            .fontSize(MobileType.badge)
+            .fontColor(MobileColor.textMuted)
+            .margin({ left: MobileSpacing.sm })
         }
+        .alignItems(VerticalAlign.Center)
         .margin({ bottom: MobileSpacing.lg })
         Text('连接桌面端')
           .fontSize(MobileType.pageTitle)
@@ -163,16 +173,16 @@ export struct PairingPage {
             this.codeText = value;
           })
 
+        if (this.info.length > 0) {
+          NoticeBanner({ text: this.info, tone: 'neutral' })
+        }
+
         if (this.message.length > 0) {
-          Text(this.message)
-            .fontSize(MobileType.meta)
-            .fontColor(MobileColor.statusRed)
-            .width('100%')
-            .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-            .backgroundColor(MobileColor.statusRedTint)
-            .border({ width: { left: 3 }, color: MobileColor.statusRed })
-            .borderRadius(MobileRadii.mark)
-            .margin({ top: MobileSpacing.sm })
+          Column() {
+            NoticeBanner({ text: this.message, tone: 'red' })
+          }
+          .width('100%')
+          .margin({ top: MobileSpacing.sm })
         }
 
         Button('解析并连接')
@@ -180,9 +190,9 @@ export struct PairingPage {
           .height(44)
           .fontSize(MobileType.button)
           .fontWeight(FontWeight.Medium)
-          .fontColor(MobileColor.accentBlue)
+          .fontColor(MobileColor.textPrimary)
           .backgroundColor(MobileColor.sheetGroup)
-          .border({ width: 1, color: MobileColor.accentBlue })
+          .border({ width: 1, color: MobileColor.separator })
           .borderRadius(MobileRadii.control)
           .margin({ top: MobileSpacing.md })
           .onClick((): void => {

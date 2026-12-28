@@ -18,6 +18,9 @@ interface TerminalKeyItem {
   label: string;
 }
 
+/** 隐藏输入框的组件 id，画布点击时用它请求焦点以弹出软键盘 */
+const TERMINAL_KEY_SINK_ID = 'terminal-key-sink';
+
 const TERMINAL_KEY_ITEMS: TerminalKeyItem[] = [
   { key: 'escape', label: '退出' },
   { key: 'tab', label: '制表' },
@@ -54,6 +57,10 @@ export struct TerminalView {
   private refreshTimer: number = -1;
   private panLastY: number = 0;
   private panAccum: number = 0;
+  /** 隐藏输入框上一次已同步到主机的文本，用于逐键比对差异 */
+  private lastSinkValue: string = '';
+  /** 回车后程序清空输入框时，吞掉这次由清空触发的 onChange */
+  private pendingClear: boolean = false;
 
   aboutToAppear(): void {
     this.termBg = this.viewModel.getTheme().bg;
@@ -117,10 +124,69 @@ export struct TerminalView {
     this.inputCount = this.viewModel.getInputEventCount();
   }
 
-  private submitInput(): void {
-    const text = this.inputText;
+  /** 点击终端画布时把焦点交给隐藏输入框，弹出软键盘。 */
+  private focusSink(): void {
+    try {
+      this.getUIContext().getFocusController().requestFocus(TERMINAL_KEY_SINK_ID);
+    } catch (error) {
+      // 隐藏输入框未挂载时忽略，用户再点一次即可
+    }
+  }
+
+  /** 逐键转发：按文本差异把新增字符实时发给终端，删除则发退格。 */
+  private handleKeyInput(value: string, preview?: PreviewText): void {
+    if (this.pendingClear) {
+      this.pendingClear = false;
+      this.lastSinkValue = value;
+      this.inputText = value;
+      if (value.length > 0) {
+        this.viewModel.sendText(value);
+        this.refreshNow();
+      }
+      return;
+    }
+    if (preview !== undefined && preview.value.length > 0) {
+      // 输入法组合输入（拼音、候选词）还没上屏，等上屏后的 onChange 再比对
+      this.inputText = value;
+      return;
+    }
+    const prev = this.lastSinkValue;
+    this.lastSinkValue = value;
+    this.inputText = value;
+    if (value === prev) {
+      return;
+    }
+    if (value.length > prev.length && value.startsWith(prev)) {
+      this.viewModel.sendText(value.substring(prev.length));
+    } else if (prev.length > value.length && prev.startsWith(value)) {
+      this.sendBackspaces(prev.length - value.length);
+    } else {
+      let common = 0;
+      const maxCommon = Math.min(prev.length, value.length);
+      while (common < maxCommon && prev.charAt(common) === value.charAt(common)) {
+        common += 1;
+      }
+      this.sendBackspaces(prev.length - common);
+      const added = value.substring(common);
+      if (added.length > 0) {
+        this.viewModel.sendText(added);
+      }
+    }
+    this.refreshNow();
+  }
+
+  private sendBackspaces(count: number): void {
+    for (let i = 0; i < count; i += 1) {
+      this.viewModel.sendSpecialKey('backspace');
+    }
+  }
+
+  /** 软键盘回车：向终端发 CR 并清空隐藏输入框缓冲，同时保持键盘不收起。 */
+  private sendEnter(): void {
+    this.pendingClear = true;
+    this.lastSinkValue = '';
     this.inputText = '';
-    this.viewModel.sendSubmit(text);
+    this.viewModel.sendRawInput('\r');
     this.refreshNow();
   }
 
@@ -221,6 +287,9 @@ export struct TerminalView {
         .height('100%')
         .borderRadius(MobileRadii.control)
         .clip(true)
+        .onClick(() => {
+          this.focusSink();
+        })
         .onAreaChange((oldArea: Area, newArea: Area) => {
           this.updateLayout(Number(newArea.width), Number(newArea.height));
         })
@@ -278,39 +347,23 @@ export struct TerminalView {
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
       .width('100%')
-      .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+      .padding({ top: MobileSpacing.xs, bottom: MobileSpacing.md })
 
-      Row() {
-        TextInput({ placeholder: '输入命令，回车发送', text: this.inputText })
-          .layoutWeight(1)
-          .height(38)
-          .fontSize(MobileType.rowSubtitle)
-          .fontColor(MobileColor.textPrimary)
-          .placeholderColor(MobileColor.textMuted)
-          .backgroundColor(MobileColor.sheetGroup)
-          .border({ width: 1, color: MobileColor.separator })
-          .borderRadius(MobileRadii.control)
-          .caretColor(MobileColor.brandRed)
-          .onChange((value: string) => {
-            this.inputText = value;
-          })
-          .onSubmit(() => {
-            this.submitInput();
-          })
-        Button('发送')
-          .height(38)
-          .fontSize(MobileType.rowSubtitle)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(MobileColor.onAccent)
-          .backgroundColor(MobileColor.accentBlue)
-          .borderRadius(MobileRadii.control)
-          .margin({ left: MobileSpacing.sm })
-          .onClick(() => {
-            this.submitInput();
-          })
-      }
-      .width('100%')
-      .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xs, bottom: MobileSpacing.md })
+      // 隐藏输入框：只负责承接软键盘按键，逐键转发给终端，不参与可见布局
+      TextInput({ text: this.inputText })
+        .id(TERMINAL_KEY_SINK_ID)
+        .width(1)
+        .height(1)
+        .opacity(0)
+        .focusable(true)
+        .enableKeyboardOnFocus(true)
+        .onChange((value: string, preview?: PreviewText): void => {
+          this.handleKeyInput(value, preview);
+        })
+        .onSubmit((_enterKey: EnterKeyType, event: SubmitEvent): void => {
+          event.keepEditableState();
+          this.sendEnter();
+        })
     }
     .width('100%')
     .height('100%')

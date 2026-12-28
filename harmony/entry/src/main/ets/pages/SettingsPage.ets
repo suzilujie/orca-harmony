@@ -1,6 +1,7 @@
 /**
- * 设置页（settings page）：对齐官方移动端的分组列表风格（grouped inset list）。
- * 浅/深色跟随系统，页面底用分组底色，分组卡片白/深灰圆角 16，行高按 16 号标题 + 14 号值排版。
+ * 设置页（settings page）：分组列表风格，顶部星标 + 标题 + 连接状态胶囊（与工作区页同款「在线 / 重连中 / 连接中 / 离线」）。
+ * 主机卡展示连接方式 / 地址 / 设备令牌 / 主机公钥，值用等宽 12sp，地址去掉 ws:// 前缀仅展示 host:port；
+ * 连接状态文案并入「重新连接」行右侧，错误改琥珀提示条带重试，未配对时显示居中空态卡。
  */
 
 import { PairedHost } from '../common/store/pairing-store';
@@ -8,6 +9,7 @@ import { DirectConnectionState } from '../common/transport/direct-connection-sup
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 import { BrandMark } from '../components/BrandMark';
+import { NoticeBanner } from '../components/StateViews';
 
 @Component
 export struct SettingsPage {
@@ -28,20 +30,28 @@ export struct SettingsPage {
     return token.substring(0, 4) + '…' + token.substring(token.length - 4);
   }
 
-  private stateTitle(): string {
+  /** 展示层裁掉 ws:// 或 wss:// 前缀，只留 host:port；空地址给占位符。 */
+  private displayEndpoint(endpoint: string): string {
+    let host = endpoint.trim();
+    if (host.indexOf('ws://') === 0) {
+      host = host.substring(5);
+    } else if (host.indexOf('wss://') === 0) {
+      host = host.substring(6);
+    }
+    return host.length > 0 ? host : '—';
+  }
+
+  private statePillLabel(): string {
     if (this.connectionState === 'connected') {
-      return '已连接';
+      return '在线';
     }
     if (this.connectionState === 'waiting') {
-      return '等待重连';
+      return '重连中';
     }
     if (this.connectionState === 'connecting') {
-      return '正在连接';
+      return '连接中';
     }
-    if (this.connectionState === 'stopped') {
-      return '已停止';
-    }
-    return '未连接';
+    return '离线';
   }
 
   private stateColor(): Resource {
@@ -67,50 +77,36 @@ export struct SettingsPage {
             .fontWeight(FontWeight.Bold)
             .fontColor(MobileColor.textPrimary)
             .margin({ left: MobileSpacing.sm })
+          Blank()
+          Row() {
+            Row()
+              .width(6)
+              .height(6)
+              .borderRadius(MobileRadii.pill)
+              .backgroundColor(this.stateColor())
+              .margin({ right: MobileSpacing.xsm })
+            Text(this.statePillLabel())
+              .fontSize(MobileType.meta)
+              .fontColor(MobileColor.textSecondary)
+          }
+          .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+          .backgroundColor(MobileColor.sheetGroup)
+          .border({ width: 1, color: MobileColor.separator })
+          .borderRadius(MobileRadii.pill)
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
         .margin({ bottom: MobileSpacing.lg })
 
-        Row() {
-          Row()
-            .width(6)
-            .height(6)
-            .borderRadius(MobileRadii.pill)
-            .backgroundColor(this.stateColor())
-            .margin({ right: MobileSpacing.sm })
-          Column() {
-            Text(this.stateTitle())
-              .fontSize(MobileType.rowTitle)
-              .fontColor(MobileColor.textPrimary)
-            Text(this.connectionLabel)
-              .fontSize(MobileType.meta)
-              .fontColor(MobileColor.textSecondary)
-              .margin({ top: MobileSpacing.xxs })
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-
-          Text('端到端加密')
-            .fontSize(MobileType.badge)
-            .fontColor(MobileColor.brandRed)
-            .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm, top: MobileSpacing.xxs, bottom: MobileSpacing.xxs })
-            .border({ width: 1, color: MobileColor.brandRed })
-            .borderRadius(MobileRadii.pill)
-        }
-        .width('100%')
-        .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
-        .backgroundColor(MobileColor.sheetGroup)
-        .border({ width: 1, color: MobileColor.separator })
-        .borderRadius(MobileRadii.surface)
-
         if (this.errorText.length > 0) {
-          Text(this.errorText)
-            .fontSize(MobileType.footnote)
-            .fontColor(MobileColor.statusAmberText)
-            .width('100%')
-            .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-            .margin({ top: MobileSpacing.sm })
+          NoticeBanner({
+            text: this.errorText,
+            tone: 'amber',
+            actionLabel: '重试',
+            onAction: (): void => {
+              this.onReconnect();
+            }
+          })
         }
 
         Text('主机')
@@ -118,7 +114,11 @@ export struct SettingsPage {
           .fontWeight(FontWeight.Medium)
           .fontColor(MobileColor.textSecondary)
           .width('100%')
-          .margin({ top: MobileSpacing.xl, bottom: MobileSpacing.sm, left: MobileSpacing.xs })
+          .margin({
+            top: this.errorText.length > 0 ? MobileSpacing.md : MobileSpacing.xs,
+            bottom: MobileSpacing.sm,
+            left: MobileSpacing.xs
+          })
 
         if (this.host !== null) {
           Column() {
@@ -132,7 +132,7 @@ export struct SettingsPage {
                 .fontColor(MobileColor.textSecondary)
             }
             .width('100%')
-            .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+            .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
             .border({ width: { bottom: 1 }, color: MobileColor.separator })
 
             Row() {
@@ -140,15 +140,16 @@ export struct SettingsPage {
                 .fontSize(MobileType.rowTitle)
                 .fontColor(MobileColor.textPrimary)
                 .layoutWeight(1)
-              Text(this.host.endpoint)
-                .fontSize(MobileType.rowSubtitle)
+              Text(this.displayEndpoint(this.host.endpoint))
+                .fontFamily('monospace')
+                .fontSize(MobileType.meta)
                 .fontColor(MobileColor.textSecondary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .constraintSize({ maxWidth: '64%' })
             }
             .width('100%')
-            .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+            .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
             .border({ width: { bottom: 1 }, color: MobileColor.separator })
 
             Row() {
@@ -157,11 +158,12 @@ export struct SettingsPage {
                 .fontColor(MobileColor.textPrimary)
                 .layoutWeight(1)
               Text(this.maskToken(this.host.deviceToken))
-                .fontSize(MobileType.rowSubtitle)
+                .fontFamily('monospace')
+                .fontSize(MobileType.meta)
                 .fontColor(MobileColor.textSecondary)
             }
             .width('100%')
-            .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+            .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
             .border({ width: { bottom: 1 }, color: MobileColor.separator })
 
             Row() {
@@ -170,6 +172,7 @@ export struct SettingsPage {
                 .fontColor(MobileColor.textPrimary)
                 .layoutWeight(1)
               Text(this.host.hostPublicKeyB64)
+                .fontFamily('monospace')
                 .fontSize(MobileType.meta)
                 .fontColor(MobileColor.textSecondary)
                 .maxLines(1)
@@ -177,21 +180,32 @@ export struct SettingsPage {
                 .constraintSize({ maxWidth: '60%' })
             }
             .width('100%')
-            .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+            .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
           }
           .width('100%')
           .backgroundColor(MobileColor.sheetGroup)
           .border({ width: 1, color: MobileColor.separator })
           .borderRadius(MobileRadii.surface)
         } else {
-          Text('尚未配对主机')
-            .fontSize(MobileType.rowTitle)
-            .fontColor(MobileColor.textMuted)
-            .width('100%')
-            .padding(MobileSpacing.lg)
-            .backgroundColor(MobileColor.sheetGroup)
-            .border({ width: 1, color: MobileColor.separator })
-            .borderRadius(MobileRadii.surface)
+          Column() {
+            BrandMark({ markSize: 36 })
+            Text('尚未配对主机')
+              .fontSize(MobileType.rowTitle)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(MobileColor.textPrimary)
+              .margin({ top: MobileSpacing.md })
+            Text('在配对页扫码或粘贴配对码连接桌面端')
+              .fontSize(MobileType.meta)
+              .fontColor(MobileColor.textSecondary)
+              .textAlign(TextAlign.Center)
+              .margin({ top: MobileSpacing.xs })
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Center)
+          .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.xl, bottom: MobileSpacing.xl })
+          .backgroundColor(MobileColor.sheetGroup)
+          .border({ width: 1, color: MobileColor.separator })
+          .borderRadius(MobileRadii.surface)
         }
 
         Text('连接与通知')
@@ -207,12 +221,22 @@ export struct SettingsPage {
               .fontSize(MobileType.rowTitle)
               .fontColor(MobileColor.textPrimary)
               .layoutWeight(1)
+            if (this.connectionLabel.length > 0) {
+              Text(this.connectionLabel)
+                .fontSize(MobileType.meta)
+                .fontColor(MobileColor.textSecondary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .constraintSize({ maxWidth: '55%' })
+            }
             Text('›')
               .fontSize(MobileType.rowTitle)
               .fontColor(MobileColor.textMuted)
+              .margin({ left: MobileSpacing.xs })
           }
           .width('100%')
-          .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+          .alignItems(VerticalAlign.Center)
+          .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
           .border({ width: { bottom: 1 }, color: MobileColor.separator })
           .onClick((): void => {
             this.onReconnect();
@@ -224,7 +248,7 @@ export struct SettingsPage {
               .fontColor(MobileColor.textPrimary)
               .layoutWeight(1)
             Toggle({ type: ToggleType.Switch, isOn: this.notificationsEnabled })
-              .selectedColor(MobileColor.accentBlue)
+              .selectedColor(MobileColor.brandRed)
               .onChange((isOn: boolean): void => {
                 if (isOn && !this.notificationsEnabled) {
                   this.onRequestNotifications();
@@ -232,7 +256,7 @@ export struct SettingsPage {
               })
           }
           .width('100%')
-          .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
+          .padding({ left: 14, right: 14, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
         }
         .width('100%')
         .backgroundColor(MobileColor.sheetGroup)
@@ -257,7 +281,7 @@ export struct SettingsPage {
               .fontColor(MobileColor.textMuted)
           }
           .width('100%')
-          .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+          .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
           .onClick((): void => {
             this.onOpenAutomations();
           })
@@ -285,7 +309,7 @@ export struct SettingsPage {
           this.onUnpair();
         })
 
-        Text('版本 1.4.214 · 鸿蒙原生 · 自主可控')
+        Text('版本 1.4.214 · 鸿蒙')
           .fontSize(MobileType.meta)
           .fontColor(MobileColor.textMuted)
           .width('100%')

@@ -1,13 +1,19 @@
 /**
  * 文件页（files page）：列出工作区文件（files.list），点开只读预览文本内容（files.read）。
- * 二进制或超出大小限制的文件只提示不渲染正文；视觉对齐分组列表：圆角卡片列文件，内容区等宽字体。
+ * 二进制或超出大小限制的文件只提示不渲染正文；视觉沿用子页统一设计稿：DetailBar 顶栏 + 扁平白卡列表，
+ * 文件行拆成「类型标签 + 文件名/所在目录两行」，预览态副标补工作区短名与「只读预览」，提示统一走顶部琥珀条。
  * 宽屏（≥600vp）改左右双列：左列文件清单，右列预览；窄屏保留列表与预览整页切换。
  */
 
 import { SessionController } from '../common/session/session-controller';
+import { WorktreePsRequest } from '../common/session/rpc-params';
 import { parseFilePaths, parseFilePreview } from '../common/files/file-models';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { MASTER_COLUMN_WIDTH } from '../common/ui/breakpoints';
+import { parseWorktreePs } from '../common/workspace/workspace-models';
+import { fileKindLabel, headId, splitFileName, worktreeNameOf } from '../common/workspace/display-names';
+import { DetailBar } from '../components/DetailBar';
+import { EmptyState, NoticeBanner, SkeletonRows } from '../components/StateViews';
 
 interface FilesListParams {
   worktree: string;
@@ -24,7 +30,11 @@ export struct FilesPage {
   worktree: string = '';
   onBack: () => void = () => {};
   @State private paths: string[] = [];
-  @State private message: string = '正在加载…';
+  /** 首次加载（清单为空）显示骨架行 */
+  @State private loading: boolean = false;
+  @State private refreshing: boolean = false;
+  @State private loadError: string = '';
+  @State private worktreeName: string = '';
   @State private selectedPath: string = '';
   @State private previewContent: string = '';
   @State private previewNotice: string = '';
@@ -32,23 +42,50 @@ export struct FilesPage {
   @StorageProp('isWideLayout') private isWide: boolean = false;
 
   aboutToAppear(): void {
+    this.loadWorktreeName();
     this.loadFiles();
+  }
+
+  /** 取工作区友好名（分支短名 / 目录名），失败静默，副标题回退到短 id。 */
+  private loadWorktreeName(): void {
+    if (this.worktree.length === 0) {
+      this.worktreeName = '';
+      return;
+    }
+    const controller = this.controller;
+    if (controller === null) {
+      return;
+    }
+    const params: WorktreePsRequest = {};
+    controller.rpc.request('worktree.ps', params).then((result: Object | null): void => {
+      this.worktreeName = worktreeNameOf(parseWorktreePs(result), this.worktree);
+    }, (_error: Object): void => {});
   }
 
   private loadFiles(): void {
     const controller = this.controller;
     if (controller === null) {
-      this.message = '未连接';
+      this.loadError = '未连接';
+      this.loading = false;
+      this.refreshing = false;
       return;
     }
-    this.message = '正在加载…';
+    const firstLoad = this.paths.length === 0;
+    this.loadError = '';
+    if (firstLoad) {
+      this.loading = true;
+    } else {
+      this.refreshing = true;
+    }
     const params: FilesListParams = { worktree: this.worktree };
     controller.rpc.request('files.list', params).then((result: Object | null): void => {
-      const paths = parseFilePaths(result);
-      this.paths = paths;
-      this.message = paths.length === 0 ? '这个工作区没有可预览的文件' : '';
+      this.paths = parseFilePaths(result);
+      this.loading = false;
+      this.refreshing = false;
     }, (error: Object): void => {
-      this.message = '加载文件失败：' + (error as Error).message;
+      this.loading = false;
+      this.refreshing = false;
+      this.loadError = '加载文件失败：' + (error as Error).message;
     });
   }
 
@@ -91,51 +128,161 @@ export struct FilesPage {
     this.onBack();
   }
 
+  private worktreeLabel(): string {
+    if (this.worktree.length === 0) {
+      return '工作区';
+    }
+    return this.worktreeName.length > 0 ? this.worktreeName : headId(this.worktree);
+  }
+
+  private headerTitle(): string {
+    if (!this.isWide && this.selectedPath.length > 0) {
+      return splitFileName(this.selectedPath).name;
+    }
+    return '文件';
+  }
+
+  private headerSubtitle(): string {
+    if (!this.isWide && this.selectedPath.length > 0) {
+      return this.worktreeLabel() + ' · 只读预览';
+    }
+    return this.worktreeLabel() + ' · ' + this.paths.length.toString() + ' 个文件';
+  }
+
+  private fileNameOf(relativePath: string): string {
+    return splitFileName(relativePath).name;
+  }
+
+  private fileDirOf(relativePath: string): string {
+    return splitFileName(relativePath).dir;
+  }
+
+  private fileKindOf(relativePath: string): string {
+    return fileKindLabel(splitFileName(relativePath).name);
+  }
+
+  private isSelected(relativePath: string): boolean {
+    return this.selectedPath.length > 0 && this.selectedPath === relativePath;
+  }
+
+  private showSkeleton(): boolean {
+    return this.loading && this.paths.length === 0 && this.loadError.length === 0;
+  }
+
+  private showEmpty(): boolean {
+    return !this.showSkeleton() && this.paths.length === 0 && this.loadError.length === 0;
+  }
+
   /** 文件清单（窄屏整页与宽屏左列共用）。 */
   @Builder
   private listPane(): void {
     Column() {
-      if (this.message.length > 0) {
-        Text(this.message)
-          .fontSize(MobileType.footnote)
-          .fontColor(this.paths.length === 0 ? MobileColor.textMuted : MobileColor.statusAmberText)
-          .width('100%')
-          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
+      if (this.loadError.length > 0) {
+        Column() {
+          NoticeBanner({
+            text: this.loadError,
+            tone: 'amber',
+            actionLabel: '重试',
+            onAction: (): void => {
+              this.loadFiles();
+            }
+          })
+        }
+        .width('100%')
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
       }
-      if (this.paths.length > 0) {
+      if (this.showSkeleton()) {
+        Column() {
+          SkeletonRows()
+        }
+        .width('100%')
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
+      } else if (this.paths.length > 0) {
         List() {
           ListItem() {
             Column() {
               ForEach(this.paths, (relativePath: string, index: number) => {
-                Row() {
-                  Text(relativePath)
-                    .fontSize(MobileType.rowSubtitle)
-                    .fontColor(this.selectedPath === relativePath ? MobileColor.accentBlue : MobileColor.textPrimary)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                Column() {
+                  Row() {
+                    Text(this.fileKindOf(relativePath))
+                      .fontSize(MobileType.badge)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(MobileColor.textSecondary)
+                      .textAlign(TextAlign.Center)
+                      .width(34)
+                      .height(22)
+                      .backgroundColor(MobileColor.bgRaised)
+                      .borderRadius(MobileRadii.mark)
+                      .margin({ right: MobileSpacing.sm })
+                    Column() {
+                      Text(this.fileNameOf(relativePath))
+                        .fontSize(MobileType.rowTitle)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(MobileColor.textPrimary)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .width('100%')
+                      Text(this.fileDirOf(relativePath))
+                        .fontSize(MobileType.meta)
+                        .fontColor(MobileColor.textSecondary)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .width('100%')
+                        .margin({ top: MobileSpacing.xxs })
+                    }
+                    .alignItems(HorizontalAlign.Start)
                     .layoutWeight(1)
-                  Text('›')
-                    .fontSize(MobileType.rowTitle)
-                    .fontColor(MobileColor.textMuted)
-                    .margin({ left: MobileSpacing.xs })
+                    Text('›')
+                      .fontSize(MobileType.rowTitle)
+                      .fontColor(MobileColor.textMuted)
+                      .margin({ left: MobileSpacing.xs })
+                  }
+                  .width('100%')
+                  .alignItems(VerticalAlign.Center)
+                  .padding({ left: 14, right: 14, top: MobileSpacing.md, bottom: MobileSpacing.md })
+                  .onClick((): void => {
+                    this.openFile(relativePath);
+                  })
+
+                  if (index < this.paths.length - 1) {
+                    Row()
+                      .width('100%')
+                      .height(1)
+                      .backgroundColor(MobileColor.separator)
+                  }
                 }
                 .width('100%')
-                .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
-                .border({ width: { bottom: index < this.paths.length - 1 ? 1 : 0 }, color: MobileColor.separator })
-                .onClick((): void => {
-                  this.openFile(relativePath);
-                })
+                .backgroundColor(this.isSelected(relativePath) ? MobileColor.brandRedTint : MobileColor.sheetGroup)
+                .border({ width: { left: this.isSelected(relativePath) ? 3 : 0 }, color: MobileColor.brandRed })
               }, (relativePath: string) => relativePath)
             }
             .width('100%')
             .backgroundColor(MobileColor.sheetGroup)
+            .border({ width: 1, color: MobileColor.separator })
             .borderRadius(MobileRadii.surface)
+            .clip(true)
           }
         }
         .width('100%')
         .layoutWeight(1)
         .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
         .scrollBar(BarState.Off)
+      } else if (this.showEmpty()) {
+        Column() {
+          EmptyState({
+            title: '这个工作区没有可预览的文件',
+            hint: '从桌面端把文件放进工作区后再刷新',
+            actionLabel: '刷新',
+            actionPrimary: false,
+            onAction: (): void => {
+              this.loadFiles();
+            }
+          })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .padding({ bottom: 60 })
       } else {
         Blank().layoutWeight(1)
       }
@@ -157,22 +304,26 @@ export struct FilesPage {
           .textAlign(TextAlign.Center)
           .margin({ top: MobileSpacing.xl })
       } else {
+        if (this.previewNotice.length > 0) {
+          NoticeBanner({ text: this.previewNotice, tone: 'amber' })
+        }
         Column() {
-          if (this.previewNotice.length > 0) {
-            Text(this.previewNotice)
-              .fontSize(MobileType.meta)
-              .fontColor(MobileColor.statusAmberText)
-              .width('100%')
-              .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-              .backgroundColor(MobileColor.bgRaised)
-              .border({ width: { bottom: 1 }, color: MobileColor.separator })
-          }
           Scroll() {
             if (this.loadingPreview) {
-              Text('正在读取…')
-                .fontSize(MobileType.meta)
-                .fontColor(MobileColor.textMuted)
-                .padding(MobileSpacing.md)
+              Column() {
+                Row().width('68%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
+                Row().width('46%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
+                  .margin({ top: MobileSpacing.sm })
+                Row().width('78%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
+                  .margin({ top: MobileSpacing.sm })
+                Text('正在读取…')
+                  .fontSize(MobileType.meta)
+                  .fontColor(MobileColor.textMuted)
+                  .margin({ top: MobileSpacing.md })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .padding(MobileSpacing.md)
+              .width('100%')
             } else if (this.previewContent.length > 0) {
               Text(this.previewContent)
                 .fontFamily('monospace')
@@ -180,7 +331,7 @@ export struct FilesPage {
                 .fontColor(MobileColor.textPrimary)
                 .width('100%')
                 .padding(MobileSpacing.md)
-            } else {
+            } else if (this.previewNotice.length === 0) {
               Text('（空文件）')
                 .fontSize(MobileType.meta)
                 .fontColor(MobileColor.textMuted)
@@ -194,12 +345,12 @@ export struct FilesPage {
         }
         .width('100%')
         .layoutWeight(1)
+        .margin({ top: MobileSpacing.sm })
         .backgroundColor(MobileColor.markdownCodeBlock)
         .borderRadius(MobileRadii.surface)
         .border({ width: 1, color: MobileColor.borderSubtle })
         .clip(true)
         .alignItems(HorizontalAlign.Start)
-        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, bottom: MobileSpacing.screenInset })
       }
     }
     .width('100%')
@@ -215,44 +366,20 @@ export struct FilesPage {
 
   build() {
     Column() {
-      Row() {
-        Text('‹')
-          .fontSize(26)
-          .fontColor(MobileColor.accentBlue)
-          .width(36)
-          .height(36)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => {
-            this.goBack();
-          })
-        Column() {
-          Text(!this.isWide && this.selectedPath.length > 0 ? this.selectedPath : '文件')
-            .fontSize(MobileType.detailTitle)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(MobileColor.textPrimary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(!this.isWide && this.selectedPath.length > 0 ? this.worktree : this.paths.length.toString() + ' 个文件')
-            .fontSize(MobileType.meta)
-            .fontColor(MobileColor.textSecondary)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+      DetailBar({
+        title: this.headerTitle(),
+        subtitle: this.headerSubtitle(),
+        showBack: true,
+        onBack: (): void => {
+          this.goBack();
+        },
+        refreshable: this.isWide || this.selectedPath.length === 0,
+        refreshing: this.loading || this.refreshing,
+        refreshEnabled: !this.loading && !this.refreshing,
+        onRefresh: (): void => {
+          this.loadFiles();
         }
-        .alignItems(HorizontalAlign.Start)
-        .margin({ left: MobileSpacing.xs })
-        .layoutWeight(1)
-        if (this.isWide || this.selectedPath.length === 0) {
-          Text('刷新')
-            .fontSize(MobileType.rowSubtitle)
-            .fontColor(MobileColor.accentBlue)
-            .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-            .onClick((): void => {
-              this.loadFiles();
-            })
-        }
-      }
-      .width('100%')
-      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
+      })
 
       if (this.isWide) {
         Row() {
@@ -273,9 +400,18 @@ export struct FilesPage {
         .layoutWeight(1)
         .alignItems(VerticalAlign.Top)
       } else if (this.selectedPath.length === 0) {
-        this.listPane()
+        Column() {
+          this.listPane()
+        }
+        .width('100%')
+        .layoutWeight(1)
       } else {
-        this.previewPane()
+        Column() {
+          this.previewPane()
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset })
       }
     }
     .width('100%')

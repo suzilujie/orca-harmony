@@ -46,6 +46,7 @@
     { "name": "m_accent_blue", "value": "#E0433F" },
     { "name": "m_on_accent", "value": "#FFFFFF" },
     { "name": "m_status_green", "value": "#3FA36B" },
+    { "name": "m_status_green_tint", "value": "#152A1F" },
     { "name": "m_status_amber", "value": "#D99A2B" },
     { "name": "m_status_amber_text", "value": "#D99A2B" },
     { "name": "m_agent_working", "value": "#D99A2B" },

@@ -37,6 +37,7 @@ export class MobileColor {
   static readonly accentBlue: Resource = $r('app.color.m_accent_blue');
   static readonly onAccent: Resource = $r('app.color.m_on_accent');
   static readonly statusGreen: Resource = $r('app.color.m_status_green');
+  static readonly statusGreenTint: Resource = $r('app.color.m_status_green_tint');
   static readonly statusAmber: Resource = $r('app.color.m_status_amber');
   static readonly statusAmberText: Resource = $r('app.color.m_status_amber_text');
   static readonly statusRed: Resource = $r('app.color.m_status_red');
