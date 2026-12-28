@@ -4,11 +4,13 @@
  * 视觉对齐官方移动端分组风格：页底分组底色，助手与工具用圆角卡片，用户消息靠右主题蓝气泡。
  */
 
+import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { SessionController } from '../common/session/session-controller';
 import { AgentChatClient } from '../common/agent/agent-chat-client';
 import { ChatRow, PromptOptionRow, visibleRows } from '../common/agent/agent-session-protocol';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
+import { SpeechInput } from '../common/speech/speech-input';
 
 @Component
 export struct ChatPage {
@@ -24,18 +26,70 @@ export struct ChatPage {
   @State private statusText: string = '正在打开会话…';
   @State private busy: boolean = false;
   @State private streamOpen: boolean = false;
+  @State private listening: boolean = false;
+  @State private speechBaseDraft: string = '';
   private client: AgentChatClient | null = null;
+  private readonly speech: SpeechInput = new SpeechInput();
 
   aboutToAppear(): void {
     this.openClient();
   }
 
   aboutToDisappear(): void {
+    this.speech.dispose();
     this.closeClient();
+  }
+
+  /** 申请麦克风权限后开始语音输入；再次点击结束收音。 */
+  private toggleVoice(): void {
+    if (this.listening) {
+      this.listening = false;
+      this.speech.stop();
+      this.statusText = '正在整理语音文字…';
+      return;
+    }
+    if (this.busy) {
+      return;
+    }
+    const context = getContext(this) as common.UIAbilityContext;
+    abilityAccessCtrl.createAtManager().requestPermissionsFromUser(context, ['ohos.permission.MICROPHONE'])
+      .then((result): void => {
+      const granted = result.authResults.length > 0 && result.authResults[0] === 0;
+      if (!granted) {
+        this.statusText = '没有麦克风权限，无法语音输入';
+        return;
+      }
+      this.speechBaseDraft = this.draft;
+      this.listening = true;
+      this.statusText = '正在听，再点一次结束…';
+      this.speech.start({
+        onPartial: (text: string): void => {
+          this.draft = this.speechBaseDraft + text;
+        },
+        onFinal: (text: string): void => {
+          this.draft = this.speechBaseDraft + text;
+        },
+        onDone: (): void => {
+          this.listening = false;
+          this.statusText = '';
+        },
+        onError: (message: string): void => {
+          this.listening = false;
+          this.statusText = '语音识别失败：' + message;
+        }
+      }).catch((error: Object): void => {
+        this.listening = false;
+        this.statusText = '语音识别启动失败：' + (error as Error).message;
+      });
+    }, (error: Object): void => {
+      this.statusText = '申请麦克风权限失败：' + (error as Error).message;
+    });
   }
 
   /** 宽屏双列下切换左侧会话时重新订阅：关闭旧客户端并清空视图状态。 */
   private onSessionIdChange(): void {
+    this.speech.dispose();
+    this.listening = false;
     this.closeClient();
     this.rows = [];
     this.draft = '';
@@ -401,11 +455,20 @@ export struct ChatPage {
             .onChange((value: string): void => {
               this.draft = value;
             })
+          Text(this.listening ? '停止' : '语音')
+            .fontSize(MobileType.rowSubtitle)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.listening ? MobileColor.statusRed : MobileColor.accentBlue)
+            .padding({ left: MobileSpacing.sm, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+            .margin({ left: MobileSpacing.xs })
+            .onClick((): void => {
+              this.toggleVoice();
+            })
           Text(this.busy ? '发送中' : '发送')
             .fontSize(MobileType.rowSubtitle)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.busy ? MobileColor.textMuted : MobileColor.accentBlue)
-            .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+            .padding({ left: MobileSpacing.sm, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
             .margin({ left: MobileSpacing.xs })
             .onClick((): void => {
               if (!this.busy) {

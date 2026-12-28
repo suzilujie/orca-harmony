@@ -4,12 +4,15 @@
  * 视觉对齐官方移动端分组列表：分组底色 + 圆角 16 卡片，无渐变与装饰性 HUD。
  */
 
+import { common } from '@kit.AbilityKit';
 import { SessionController } from '../common/session/session-controller';
 import { RepoListRequest, WorktreePsRequest } from '../common/session/rpc-params';
 import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 import { parseRepoList, parseWorktreePs, RepoRow, WorktreeRow } from '../common/workspace/workspace-models';
+import { publishFormSummary } from '../common/glance/form-bridge';
+import { LiveActivity } from '../common/liveview/live-activity';
 
 @Component
 export struct WorkspacesPage {
@@ -25,6 +28,24 @@ export struct WorkspacesPage {
   @State private message: string = '正在加载…';
   @State private keyword: string = '';
   @State private onlyWithTerminal: boolean = false;
+  private readonly liveActivity: LiveActivity = new LiveActivity();
+
+  /** 把当前连接与工作区概览同步给服务卡片与实况窗；失败静默。 */
+  private publishGlance(): void {
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      let summary = '正在连接主机…';
+      if (this.connectionState === 'connected') {
+        summary = '在线 · ' + this.worktrees.length.toString() + ' 个工作区 · ' +
+          this.totalTerminals().toString() + ' 个终端';
+      } else if (this.connectionState === 'waiting') {
+        summary = '离线，等待重连';
+      }
+      publishFormSummary(context, summary);
+      this.liveActivity.show('Orca 工作区', summary);
+    } catch (error) {
+    }
+  }
 
   aboutToAppear(): void {
     this.onConnectionStateChange();
@@ -36,6 +57,7 @@ export struct WorkspacesPage {
       return;
     }
     this.message = this.waitingText();
+    this.publishGlance();
   }
 
   private waitingText(): string {
@@ -58,6 +80,7 @@ export struct WorkspacesPage {
       const rows = parseWorktreePs(result);
       this.worktrees = rows;
       this.message = rows.length === 0 ? '没有工作区' : '';
+      this.publishGlance();
     }, (error: Object): void => {
       this.message = '加载工作区失败：' + (error as Error).message;
     });

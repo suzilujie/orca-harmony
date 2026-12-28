@@ -8,6 +8,14 @@ import { common } from '@kit.AbilityKit';
 import { SessionController } from '../common/session/session-controller';
 import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
 import { PairedHost, PairingStore } from '../common/store/pairing-store';
+import { LastSession, LastSessionStore } from '../common/store/last-session-store';
+import {
+  decodeHandoffJson,
+  HANDOFF_PENDING_KEY,
+  HandoffState
+} from '../common/handoff/handoff-state';
+import { setCurrentHandoff } from '../common/handoff/handoff-bridge';
+import { BackgroundKeepAlive } from '../common/background/keep-alive';
 import { PreferencesBackend } from '../common/store/preferences-backend';
 import { LocalNotifier } from '../common/notify/local-notifier';
 import { NotificationFeed } from '../common/notify/notification-feed';
@@ -24,9 +32,10 @@ import { SettingsPage } from './SettingsPage';
 import { SessionsPage } from './SessionsPage';
 import { ChatPage } from './ChatPage';
 import { AutomationsPage } from './AutomationsPage';
+import { TasksPage } from './TasksPage';
 import { FilesPage } from './FilesPage';
 
-type AppPage = 'pairing' | 'workspaces' | 'sessions' | 'chat' | 'terminals' | 'terminal' | 'diff' | 'files' | 'settings' | 'automations';
+type AppPage = 'pairing' | 'workspaces' | 'sessions' | 'chat' | 'terminals' | 'terminal' | 'diff' | 'files' | 'tasks' | 'settings' | 'automations';
 
 @Entry
 @Component
@@ -42,8 +51,13 @@ struct Index {
   @State private activeSessionAgent: string = '';
   @State private notificationsEnabled: boolean = false;
   @StorageProp('isWideLayout') private isWide: boolean = false;
+  @StorageProp('handoffPending') @Watch('onHandoffPending') private handoffPending: string = '';
   private store: PairingStore | null = null;
+  private lastSessionStore: LastSessionStore | null = null;
+  private restoredLastSession: boolean = false;
+  private pendingHandoff: HandoffState | null = null;
   private controller: SessionController | null = null;
+  private readonly keepAlive: BackgroundKeepAlive = new BackgroundKeepAlive();
   private readonly notifier: LocalNotifier = new LocalNotifier();
   private readonly wideWatcher: WideLayoutWatcher = new WideLayoutWatcher();
   private feed: NotificationFeed | null = null;
@@ -55,13 +69,20 @@ struct Index {
       this.wideWatcher.stop();
     }
     let store: PairingStore | null = null;
+    let lastSessionStore: LastSessionStore | null = null;
     try {
       const context = getContext(this) as common.Context;
-      store = new PairingStore(new PreferencesBackend(context));
+      const backend = new PreferencesBackend(context);
+      store = new PairingStore(backend);
+      lastSessionStore = new LastSessionStore(backend);
     } catch (error) {
       store = null;
+      lastSessionStore = null;
     }
     this.store = store;
+    this.lastSessionStore = lastSessionStore;
+    AppStorage.setOrCreate<string>(HANDOFF_PENDING_KEY, this.handoffPending);
+    this.takePendingHandoff();
     const host = store !== null ? store.load() : null;
     if (host !== null) {
       this.startSession(host);
@@ -99,6 +120,7 @@ struct Index {
 
   private startSession(host: PairedHost): void {
     this.stopSession();
+    this.restoredLastSession = false;
     this.pairedHost = host;
     this.connectionState = 'connecting';
     this.connectionError = '';
@@ -110,6 +132,10 @@ struct Index {
           this.connectionError = error.message;
         }
         this.syncNotificationFeed(state);
+        this.syncKeepAlive(state);
+        if (state === 'connected') {
+          this.restoreLastSession();
+        }
       },
       onDisconnected: (error: Error): void => {
         this.connectionError = error.message;
@@ -133,6 +159,125 @@ struct Index {
       controller.dispose();
     }
     this.connectionState = 'stopped';
+    this.syncKeepAlive('stopped');
+    setCurrentHandoff(null);
+  }
+
+  /** 已连接时申请长时任务保持后台连接与通知，其余状态停止；失败静默。 */
+  private syncKeepAlive(state: DirectConnectionState): void {
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      if (state === 'connected') {
+        this.keepAlive.start(context);
+      } else {
+        this.keepAlive.stop(context);
+      }
+    } catch (error) {
+    }
+  }
+
+  /** 记住最近打开的会话，供下次启动恢复与跨端流转（continuation）使用；存储失败不影响进入聊天。 */
+  private rememberSession(sessionId: string, title: string, agent: string): void {
+    const worktree = this.activeWorktree;
+    const handoff: HandoffState = {
+      worktree: worktree,
+      sessionId: sessionId,
+      title: title,
+      agent: agent
+    };
+    setCurrentHandoff(handoff);
+    const store = this.lastSessionStore;
+    if (store === null) {
+      return;
+    }
+    const record: LastSession = {
+      worktree: worktree,
+      sessionId: sessionId,
+      title: title,
+      agent: agent,
+      savedAt: Date.now()
+    };
+    try {
+      store.save(record);
+    } catch (error) {
+      return;
+    }
+  }
+
+  /** 首次连上主机时恢复到上次打开的会话；流转过来的会话优先，用户已离开工作区页时不跳转。 */
+  private restoreLastSession(): void {
+    if (this.restoredLastSession) {
+      return;
+    }
+    this.restoredLastSession = true;
+    if (this.applyPendingHandoff()) {
+      return;
+    }
+    if (this.page !== 'workspaces' || this.activeSessionId.length > 0) {
+      return;
+    }
+    const store = this.lastSessionStore;
+    if (store === null) {
+      return;
+    }
+    const last = store.load();
+    if (last === null) {
+      return;
+    }
+    this.activeWorktree = last.worktree;
+    this.activeSessionId = last.sessionId;
+    this.activeSessionTitle = last.title;
+    this.activeSessionAgent = last.agent;
+    this.page = 'chat';
+  }
+
+  /** 读取流转参数并清空 AppStorage 信号；空串或格式非法直接丢弃。 */
+  private takePendingHandoff(): void {
+    const raw = this.handoffPending;
+    if (raw.length === 0) {
+      return;
+    }
+    AppStorage.setOrCreate<string>(HANDOFF_PENDING_KEY, '');
+    const state = decodeHandoffJson(raw);
+    if (state !== null) {
+      this.pendingHandoff = state;
+    }
+  }
+
+  /** 已连接且收到流转会话时跳到该会话并记为上次会话；未连接时等连上再恢复。 */
+  private applyPendingHandoff(): boolean {
+    const state = this.pendingHandoff;
+    if (state === null || this.connectionState !== 'connected') {
+      return false;
+    }
+    this.pendingHandoff = null;
+    this.activeWorktree = state.worktree;
+    this.activeSessionId = state.sessionId;
+    this.activeSessionTitle = state.title;
+    this.activeSessionAgent = state.agent;
+    this.page = 'chat';
+    this.rememberSession(state.sessionId, state.title, state.agent);
+    return true;
+  }
+
+  /** 对端经应用接续送来会话时触发：已连接立刻跳转，否则留给 restoreLastSession。 */
+  private onHandoffPending(): void {
+    this.takePendingHandoff();
+    this.applyPendingHandoff();
+  }
+
+  /** 清除上次会话记录与流转会话：重新配对或撤销配对时调用，避免沿用旧主机的会话。 */
+  private clearLastSession(): void {
+    setCurrentHandoff(null);
+    const store = this.lastSessionStore;
+    if (store === null) {
+      return;
+    }
+    try {
+      store.clear();
+    } catch (error) {
+      return;
+    }
   }
 
   private syncNotificationFeed(state: DirectConnectionState): void {
@@ -155,6 +300,7 @@ struct Index {
   }
 
   private handlePaired(host: PairedHost): void {
+    this.clearLastSession();
     const store = this.store;
     if (store !== null) {
       store.save(host);
@@ -165,6 +311,7 @@ struct Index {
 
   private handleUnpair(): void {
     this.stopSession();
+    this.clearLastSession();
     const store = this.store;
     if (store !== null) {
       store.clear();
@@ -187,6 +334,10 @@ struct Index {
     }
     if (key === 'diff') {
       this.page = 'diff';
+      return;
+    }
+    if (key === 'tasks') {
+      this.page = 'tasks';
       return;
     }
     if (key === 'settings') {
@@ -250,6 +401,7 @@ struct Index {
             this.activeSessionTitle = title;
             this.activeSessionAgent = agent;
             this.page = 'sessions';
+            this.rememberSession(sessionId, title, agent);
           }
         })
       }
@@ -332,6 +484,7 @@ struct Index {
             this.activeSessionTitle = title;
             this.activeSessionAgent = agent;
             this.page = 'chat';
+            this.rememberSession(sessionId, title, agent);
           },
           onBack: (): void => {
             this.page = 'workspaces';
@@ -375,6 +528,10 @@ struct Index {
         onBack: (): void => {
           this.page = 'workspaces';
         }
+      })
+    } else if (this.page === 'tasks') {
+      TasksPage({
+        controller: this.controller
       })
     } else if (this.page === 'automations') {
       AutomationsPage({

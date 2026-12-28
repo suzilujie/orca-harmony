@@ -5,6 +5,8 @@
  * 视觉对齐官方移动端分组列表：分组底色 + 圆角 16 卡片，差异区沿用浅/深自适应的差异配色。
  */
 
+import { common } from '@kit.AbilityKit';
+import { pasteboard } from '@kit.BasicServicesKit';
 import { SessionController } from '../common/session/session-controller';
 import { GitDiffRequest, GitStatusRequest, WorktreePsRequest } from '../common/session/rpc-params';
 import { ChangedFile, parseGitDiff, parseGitStatus } from '../common/diff/git-models';
@@ -12,6 +14,19 @@ import { DiffLine, diffLines, summarizeDiff } from '../common/diff/line-diff';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { MASTER_COLUMN_WIDTH } from '../common/ui/breakpoints';
 import { parseWorktreePs } from '../common/workspace/workspace-models';
+import {
+  createReviewDraft,
+  decodeReviewDraft,
+  encodeReviewDraft,
+  isMarked,
+  noteOf,
+  ReviewDraft,
+  selectLine,
+  setNote,
+  toggleMark
+} from '../common/review/review-draft';
+import { ReviewDraftStore } from '../common/review/review-draft-store';
+import { ReviewDraftSync, reviewSessionId } from '../sync/review-draft-sync';
 
 const MAX_RENDER_DIFF_LINES = 2000;
 
@@ -41,14 +56,70 @@ export struct DiffPage {
   @State private commitDraft: string = '';
   @State private gitBusy: boolean = false;
   @State private gitNotice: string = '';
+  @State private review: ReviewDraft = createReviewDraft('', '');
+  @State private noteDraft: string = '';
+  @State private reviewSynced: boolean = false;
+  @State private prDraft: string = '';
+  @State private prNotice: string = '';
   @StorageProp('isWideLayout') private isWide: boolean = false;
+  private reviewStore: ReviewDraftStore | null = null;
+  private readonly draftSync: ReviewDraftSync = new ReviewDraftSync();
 
   aboutToAppear(): void {
     this.worktree = this.initialWorktree;
+    try {
+      this.reviewStore = new ReviewDraftStore(getContext(this) as common.Context);
+    } catch (error) {
+      this.reviewStore = null;
+    }
     if (this.worktree.length === 0) {
       this.loadDefaultWorktree();
     } else {
       this.loadStatus();
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.draftSync.unbind();
+  }
+
+  /** 本地修改评审草稿：更新状态、落盘并推送到分布式会话。 */
+  private applyReview(next: ReviewDraft): void {
+    this.review = next;
+    this.noteDraft = noteOf(next, next.selectedKey);
+    const encoded = encodeReviewDraft(next);
+    const store = this.reviewStore;
+    if (store !== null) {
+      store.save(encoded);
+    }
+    this.draftSync.publish(encoded);
+  }
+
+  /** 收到对端同步过来的草稿：仅应用与当前文件匹配的内容，不再回推避免循环。 */
+  private applyRemoteDraft(raw: string): void {
+    const decoded = decodeReviewDraft(raw, this.worktree, this.selectedPath);
+    if (decoded.filePath !== this.selectedPath) {
+      return;
+    }
+    this.review = decoded;
+    this.noteDraft = noteOf(decoded, decoded.selectedKey);
+  }
+
+  /** 打开文件时恢复本地评审草稿并加入分布式同步会话。 */
+  private loadReviewDraft(filePath: string): void {
+    const store = this.reviewStore;
+    const raw = store !== null ? store.load() : '';
+    const decoded = decodeReviewDraft(raw, this.worktree, filePath);
+    this.review = decoded;
+    this.noteDraft = noteOf(decoded, decoded.selectedKey);
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      this.reviewSynced = this.draftSync.bind(context, reviewSessionId(this.worktree, filePath),
+        encodeReviewDraft(decoded), (payload: string): void => {
+          this.applyRemoteDraft(payload);
+        });
+    } catch (error) {
+      this.reviewSynced = false;
     }
   }
 
@@ -103,6 +174,7 @@ export struct DiffPage {
     this.lines = [];
     this.diffMessage = '正在加载差异…';
     this.summaryText = '';
+    this.loadReviewDraft(file.path);
     const params: GitDiffRequest = {
       worktree: this.worktree,
       filePath: file.path,
@@ -134,6 +206,10 @@ export struct DiffPage {
   }
 
   private clearSelection(): void {
+    this.draftSync.unbind();
+    this.reviewSynced = false;
+    this.review = createReviewDraft(this.worktree, '');
+    this.noteDraft = '';
     this.selectedPath = '';
     this.lines = [];
     this.diffMessage = '';
@@ -184,6 +260,52 @@ export struct DiffPage {
       this.gitBusy = false;
       this.gitNotice = '提交失败：' + (error as Error).message;
     });
+  }
+
+  /** 由当前分支与改动清单拼一份 PR 草案（离线生成，不调用远端账号）。 */
+  private buildPrDraft(): void {
+    if (this.files.length === 0) {
+      this.prDraft = '';
+      this.prNotice = '工作区没有改动，无法生成 PR 草案';
+      return;
+    }
+    const branch = this.branch.length > 0 ? this.branch : '当前分支';
+    const lines: string[] = [];
+    lines.push('# ' + branch + ' 的改动');
+    lines.push('');
+    lines.push('## 概要');
+    lines.push('');
+    lines.push('- 改动文件 ' + this.files.length.toString() + ' 个');
+    lines.push('');
+    lines.push('## 改动清单');
+    lines.push('');
+    for (let i = 0; i < this.files.length; i++) {
+      const file = this.files[i];
+      const area = file.area === 'staged' ? '已暂存' : '未暂存';
+      let stats = '';
+      if (file.added !== null || file.removed !== null) {
+        stats = '（+' + (file.added !== null ? file.added.toString() : '?') + ' -' +
+          (file.removed !== null ? file.removed.toString() : '?') + '）';
+      }
+      lines.push('- [' + area + '] ' + file.path + stats);
+    }
+    lines.push('');
+    lines.push('## 测试');
+    lines.push('');
+    lines.push('- 未填写');
+    this.prDraft = lines.join('\n');
+    this.prNotice = '';
+  }
+
+  /** 把生成的 PR 草案复制到剪贴板。 */
+  private copyPrDraft(): void {
+    try {
+      const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.prDraft);
+      pasteboard.getSystemPasteboard().setDataSync(data);
+      this.prNotice = '已复制到剪贴板';
+    } catch (error) {
+      this.prNotice = '复制失败：' + (error as Error).message;
+    }
   }
 
   private subtitle(): string {
@@ -263,6 +385,13 @@ export struct DiffPage {
   private lineKey(line: DiffLine, index: number): string {
     return line.kind + ':' + (line.oldLine !== null ? line.oldLine.toString() : '-') + ':' +
       (line.newLine !== null ? line.newLine.toString() : '-') + ':' + index.toString();
+  }
+
+  /** 行首标记：选中行用 ▸，已标注行用 ●。 */
+  private lineMarkers(key: string): string {
+    const selected = this.review.selectedKey === key ? '▸' : ' ';
+    const marked = isMarked(this.review, key) ? '●' : ' ';
+    return selected + marked + ' ';
   }
 
   /** 文件列表 + 暂存提示 + 提交栏（窄屏整页与宽屏左列共用）。 */
@@ -397,7 +526,8 @@ export struct DiffPage {
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
-              Text(this.summaryText)
+              Text(this.summaryText + (this.review.marked.length > 0
+                ? ' · 标注 ' + this.review.marked.length.toString() : ''))
                 .fontSize(MobileType.meta)
                 .fontColor(MobileColor.statusGreen)
             }
@@ -417,15 +547,34 @@ export struct DiffPage {
             List() {
               ForEach(this.lines, (line: DiffLine, index: number) => {
                 ListItem() {
-                  Text(this.linePrefix(line) + line.text)
-                    .fontFamily('monospace')
-                    .fontSize(MobileType.meta)
-                    .fontColor(this.lineColor(line))
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .width('100%')
-                    .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xxs, bottom: MobileSpacing.xxs })
-                    .backgroundColor(this.lineBg(line))
+                  Column() {
+                    Text(this.lineMarkers(this.lineKey(line, index)) + this.linePrefix(line) + line.text)
+                      .fontFamily('monospace')
+                      .fontSize(MobileType.meta)
+                      .fontColor(this.lineColor(line))
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .width('100%')
+                    if (noteOf(this.review, this.lineKey(line, index)).length > 0) {
+                      Text('批注：' + noteOf(this.review, this.lineKey(line, index)))
+                        .fontSize(MobileType.meta)
+                        .fontColor(MobileColor.statusAmberText)
+                        .width('100%')
+                        .padding({ left: MobileSpacing.lg, top: MobileSpacing.xxs, bottom: MobileSpacing.xxs })
+                    }
+                  }
+                  .width('100%')
+                  .alignItems(HorizontalAlign.Start)
+                  .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xxs, bottom: MobileSpacing.xxs })
+                  .backgroundColor(this.lineBg(line))
+                  .border({
+                    width: { left: this.review.selectedKey === this.lineKey(line, index) ? 3 : 0 },
+                    color: MobileColor.accentBlue
+                  })
+                  .onClick((): void => {
+                    const key = this.lineKey(line, index);
+                    this.applyReview(selectLine(this.review, this.review.selectedKey === key ? '' : key));
+                  })
                 }
               }, (line: DiffLine, index: number) => this.lineKey(line, index))
             }
@@ -433,6 +582,59 @@ export struct DiffPage {
             .layoutWeight(1)
             .backgroundColor(MobileColor.markdownCodeBlock)
             .scrollBar(BarState.Off)
+
+            if (this.review.selectedKey.length > 0) {
+              Column() {
+                Row() {
+                  Text(isMarked(this.review, this.review.selectedKey) ? '已标注选中行' : '已选中一行')
+                    .fontSize(MobileType.meta)
+                    .fontColor(MobileColor.textSecondary)
+                    .layoutWeight(1)
+                  Text(this.reviewSynced ? '草稿已同步' : '草稿仅本机')
+                    .fontSize(MobileType.meta)
+                    .fontColor(this.reviewSynced ? MobileColor.statusGreen : MobileColor.textMuted)
+                  Text(isMarked(this.review, this.review.selectedKey) ? '取消标注' : '标注')
+                    .fontSize(MobileType.meta)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(MobileColor.accentBlue)
+                    .padding({ left: MobileSpacing.md, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+                    .onClick((): void => {
+                      this.applyReview(toggleMark(this.review, this.review.selectedKey));
+                    })
+                }
+                .width('100%')
+                Row() {
+                  TextInput({ placeholder: '给选中行写批注…', text: this.noteDraft })
+                    .layoutWeight(1)
+                    .height(36)
+                    .fontSize(MobileType.meta)
+                    .fontColor(MobileColor.textPrimary)
+                    .placeholderColor(MobileColor.textMuted)
+                    .backgroundColor(MobileColor.bgRaised)
+                    .borderRadius(MobileRadii.control)
+                    .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm })
+                    .caretColor(MobileColor.accentBlue)
+                    .onChange((value: string): void => {
+                      this.noteDraft = value;
+                    })
+                  Text('存批注')
+                    .fontSize(MobileType.meta)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(MobileColor.accentBlue)
+                    .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+                    .onClick((): void => {
+                      this.applyReview(setNote(this.review, this.review.selectedKey, this.noteDraft.trim()));
+                    })
+                }
+                .width('100%')
+                .margin({ top: MobileSpacing.xs })
+              }
+              .width('100%')
+              .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xs, bottom: MobileSpacing.sm })
+              .backgroundColor(MobileColor.bgRaised)
+              .border({ width: { top: 1 }, color: MobileColor.separator })
+              .alignItems(HorizontalAlign.Start)
+            }
           }
           .width('100%')
           .layoutWeight(1)
@@ -480,12 +682,20 @@ export struct DiffPage {
         .alignItems(HorizontalAlign.Start)
         .margin({ left: MobileSpacing.xs })
         .layoutWeight(1)
+        Text('PR 草案')
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.accentBlue)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+          .onClick((): void => {
+            this.buildPrDraft();
+          })
         Text('刷新')
           .fontSize(MobileType.rowSubtitle)
           .fontColor(MobileColor.accentBlue)
           .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
           .onClick((): void => {
             this.clearSelection();
+            this.prDraft = '';
             this.loadStatus();
           })
       }
@@ -532,6 +742,67 @@ export struct DiffPage {
           .fontColor(MobileColor.statusAmberText)
           .width('100%')
           .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
+      }
+
+      if (this.prNotice.length > 0) {
+        Text(this.prNotice)
+          .fontSize(MobileType.footnote)
+          .fontColor(MobileColor.statusAmberText)
+          .width('100%')
+          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xs })
+      }
+
+      if (this.prDraft.length > 0) {
+        Column() {
+          Row() {
+            Text('PR 草案（本地生成）')
+              .fontSize(MobileType.meta)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(MobileColor.textSecondary)
+              .layoutWeight(1)
+            Text('复制')
+              .fontSize(MobileType.meta)
+              .fontColor(MobileColor.accentBlue)
+              .padding({ left: MobileSpacing.md, right: MobileSpacing.sm, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+              .onClick((): void => {
+                this.copyPrDraft();
+              })
+            Text('关闭')
+              .fontSize(MobileType.meta)
+              .fontColor(MobileColor.textMuted)
+              .padding({ left: MobileSpacing.sm, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+              .onClick((): void => {
+                this.prDraft = '';
+                this.prNotice = '';
+              })
+          }
+          .width('100%')
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+          .backgroundColor(MobileColor.bgRaised)
+          .border({ width: { bottom: 1 }, color: MobileColor.separator })
+          Scroll() {
+            Text(this.prDraft)
+              .fontFamily('monospace')
+              .fontSize(MobileType.meta)
+              .fontColor(MobileColor.textPrimary)
+              .width('100%')
+              .padding(MobileSpacing.md)
+          }
+          .width('100%')
+          .constraintSize({ maxHeight: 200 })
+          .align(Alignment.TopStart)
+          .scrollBar(BarState.Off)
+        }
+        .width('100%')
+        .margin({
+          left: MobileSpacing.screenInset,
+          right: MobileSpacing.screenInset,
+          top: MobileSpacing.sm
+        })
+        .backgroundColor(MobileColor.sheetGroup)
+        .borderRadius(MobileRadii.surface)
+        .border({ width: 1, color: MobileColor.borderSubtle })
+        .alignItems(HorizontalAlign.Start)
       }
 
       if (this.isWide) {

@@ -22,6 +22,8 @@ import terminalViewModelTest from './TerminalViewModel.test';
 import terminalSendClientTest from './TerminalSendClient.test';
 import terminalOutputAckTest from './TerminalOutputAck.test';
 import pairingStoreTest from './PairingStore.test';
+import lastSessionStoreTest from './LastSessionStore.test';
+import handoffStateTest from './HandoffState.test';
 import sessionControllerTest from './SessionController.test';
 import terminalBindingTest from './TerminalBinding.test';
 import diffModelsTest from './DiffModels.test';
@@ -29,6 +31,7 @@ import workspaceModelsTest from './WorkspaceModels.test';
 import notificationFeedTest from './NotificationFeed.test';
 import agentSessionProtocolTest from './AgentSessionProtocol.test';
 import automationAndFilesTest from './AutomationAndFiles.test';
+import reviewDraftTest from './ReviewDraft.test';
 
 export default function testsuite() {
   abilityTest();
@@ -55,6 +58,8 @@ export default function testsuite() {
   terminalSendClientTest();
   terminalOutputAckTest();
   pairingStoreTest();
+  lastSessionStoreTest();
+  handoffStateTest();
   sessionControllerTest();
   terminalBindingTest();
   diffModelsTest();
@@ -62,4 +67,5 @@ export default function testsuite() {
   notificationFeedTest();
   agentSessionProtocolTest();
   automationAndFilesTest();
+  reviewDraftTest();
 }
