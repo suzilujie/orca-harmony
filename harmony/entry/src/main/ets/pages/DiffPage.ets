@@ -13,6 +13,16 @@ import { parseWorktreePs } from '../common/workspace/workspace-models';
 
 const MAX_RENDER_DIFF_LINES = 2000;
 
+interface GitFileActionParams {
+  worktree: string;
+  filePath: string;
+}
+
+interface GitCommitParams {
+  worktree: string;
+  message: string;
+}
+
 @Component
 export struct DiffPage {
   controller: SessionController | null = null;
@@ -26,6 +36,9 @@ export struct DiffPage {
   @State private lines: DiffLine[] = [];
   @State private diffMessage: string = '';
   @State private summaryText: string = '';
+  @State private commitDraft: string = '';
+  @State private gitBusy: boolean = false;
+  @State private gitNotice: string = '';
 
   aboutToAppear(): void {
     this.worktree = this.initialWorktree;
@@ -122,6 +135,52 @@ export struct DiffPage {
     this.lines = [];
     this.diffMessage = '';
     this.summaryText = '';
+  }
+
+  /** 暂存或取消暂存单个文件；成功后重读状态并清空选中的差异 */
+  private setStaged(file: ChangedFile, staged: boolean): void {
+    const controller = this.controller;
+    if (controller === null || this.gitBusy) {
+      return;
+    }
+    this.gitBusy = true;
+    this.gitNotice = staged ? '正在暂存 ' + file.path + '…' : '正在取消暂存 ' + file.path + '…';
+    const params: GitFileActionParams = { worktree: this.worktree, filePath: file.path };
+    const method = staged ? 'git.stage' : 'git.unstage';
+    controller.rpc.request(method, params).then((_result: Object | null): void => {
+      this.gitBusy = false;
+      this.gitNotice = '';
+      this.clearSelection();
+      this.loadStatus();
+    }, (error: Object): void => {
+      this.gitBusy = false;
+      this.gitNotice = (staged ? '暂存失败：' : '取消暂存失败：') + (error as Error).message;
+    });
+  }
+
+  private commitAll(): void {
+    const controller = this.controller;
+    if (controller === null || this.gitBusy) {
+      return;
+    }
+    const message = this.commitDraft.trim();
+    if (message.length === 0) {
+      this.gitNotice = '请先填写提交说明';
+      return;
+    }
+    this.gitBusy = true;
+    this.gitNotice = '正在提交…';
+    const params: GitCommitParams = { worktree: this.worktree, message: message };
+    controller.rpc.request('git.commit', params).then((_result: Object | null): void => {
+      this.gitBusy = false;
+      this.commitDraft = '';
+      this.gitNotice = '已提交';
+      this.clearSelection();
+      this.loadStatus();
+    }, (error: Object): void => {
+      this.gitBusy = false;
+      this.gitNotice = '提交失败：' + (error as Error).message;
+    });
   }
 
   private subtitle(): string {
@@ -285,38 +344,51 @@ export struct DiffPage {
             Column() {
               ForEach(this.files, (file: ChangedFile, index: number) => {
                 Row() {
-                  Text(this.statusBadge(file.status))
-                    .fontSize(MobileType.meta)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor(this.badgeColor(file.status))
-                    .width(24)
-                    .height(24)
-                    .textAlign(TextAlign.Center)
-                    .backgroundColor(MobileColor.bgRaised)
-                    .borderRadius(MobileRadii.mark)
-                  Text(file.path)
-                    .fontSize(MobileType.rowSubtitle)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor(MobileColor.textPrimary)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .margin({ left: MobileSpacing.sm })
-                    .layoutWeight(1)
-                  if (file.added !== null || file.removed !== null) {
-                    Text('+' + (file.added !== null ? file.added.toString() : '?'))
+                  Row() {
+                    Text(this.statusBadge(file.status))
                       .fontSize(MobileType.meta)
-                      .fontColor(MobileColor.statusGreen)
-                    Text(' -' + (file.removed !== null ? file.removed.toString() : '?'))
-                      .fontSize(MobileType.meta)
-                      .fontColor(MobileColor.statusRed)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.badgeColor(file.status))
+                      .width(24)
+                      .height(24)
+                      .textAlign(TextAlign.Center)
+                      .backgroundColor(MobileColor.bgRaised)
+                      .borderRadius(MobileRadii.mark)
+                    Text(file.path)
+                      .fontSize(MobileType.rowSubtitle)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(MobileColor.textPrimary)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .margin({ left: MobileSpacing.sm })
+                      .layoutWeight(1)
+                    if (file.added !== null || file.removed !== null) {
+                      Text('+' + (file.added !== null ? file.added.toString() : '?'))
+                        .fontSize(MobileType.meta)
+                        .fontColor(MobileColor.statusGreen)
+                      Text(' -' + (file.removed !== null ? file.removed.toString() : '?'))
+                        .fontSize(MobileType.meta)
+                        .fontColor(MobileColor.statusRed)
+                    }
                   }
+                  .layoutWeight(1)
+                  .height('100%')
+                  .onClick((): void => {
+                    this.openFile(file);
+                  })
+                  Text(file.area === 'staged' ? '取消暂存' : '暂存')
+                    .fontSize(MobileType.meta)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(file.area === 'staged' ? MobileColor.textSecondary : MobileColor.accentBlue)
+                    .padding({ left: MobileSpacing.md, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+                    .margin({ left: MobileSpacing.xs })
+                    .onClick((): void => {
+                      this.setStaged(file, file.area !== 'staged');
+                    })
                 }
                 .width('100%')
                 .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
                 .border({ width: { bottom: index < this.files.length - 1 ? 1 : 0 }, color: MobileColor.separator })
-                .onClick((): void => {
-                  this.openFile(file);
-                })
               }, (file: ChangedFile) => file.area + ':' + file.path)
             }
             .width('100%')
@@ -328,6 +400,45 @@ export struct DiffPage {
         .layoutWeight(1)
         .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
         .scrollBar(BarState.Off)
+
+        if (this.gitNotice.length > 0) {
+          Text(this.gitNotice)
+            .fontSize(MobileType.footnote)
+            .fontColor(MobileColor.statusAmberText)
+            .width('100%')
+            .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
+        }
+
+        if (this.files.length > 0) {
+          Row() {
+            TextInput({ placeholder: '提交说明…', text: this.commitDraft })
+              .layoutWeight(1)
+              .height(40)
+              .fontSize(MobileType.rowSubtitle)
+              .fontColor(MobileColor.textPrimary)
+              .placeholderColor(MobileColor.textMuted)
+              .backgroundColor(MobileColor.bgRaised)
+              .borderRadius(MobileRadii.control)
+              .padding({ left: MobileSpacing.md, right: MobileSpacing.md })
+              .caretColor(MobileColor.accentBlue)
+              .onChange((value: string): void => {
+                this.commitDraft = value;
+              })
+            Text(this.gitBusy ? '处理中' : '提交')
+              .fontSize(MobileType.rowSubtitle)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.gitBusy ? MobileColor.textMuted : MobileColor.accentBlue)
+              .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+              .margin({ left: MobileSpacing.xs })
+              .onClick((): void => {
+                this.commitAll();
+              })
+          }
+          .width('100%')
+          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+          .backgroundColor(MobileColor.sheetGroup)
+          .border({ width: { top: 1 }, color: MobileColor.separator })
+        }
       } else {
         Column() {
           Column() {

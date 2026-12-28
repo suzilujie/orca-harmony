@@ -90,9 +90,10 @@ export struct TerminalsPage {
         return;
       }
       this.message = '';
-      this.refresh();
       if (created.handle.length > 0) {
         this.onOpenTerminal(created.handle);
+      } else {
+        this.refresh();
       }
     }, (error: Object): void => {
       this.message = '新建终端失败：' + (error as Error).message;
