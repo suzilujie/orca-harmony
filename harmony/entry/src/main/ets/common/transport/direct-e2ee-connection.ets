@@ -209,5 +209,25 @@ function asError(error: Object | null): Error {
   if (error instanceof Error) {
     return error;
   }
-  return new Error(String(error));
+  return new Error(describeError(error));
+}
+
+/** 从非 Error 对象里取可读文案，避免把 `[object Object]` 直接展示给用户 */
+function describeError(error: Object | null): string {
+  if (error === null) {
+    return '未知错误';
+  }
+  if (typeof error === 'string') {
+    return error as string;
+  }
+  const record = error as Record<string, Object>;
+  const message = record['message'];
+  if (typeof message === 'string' && (message as string).length > 0) {
+    return message as string;
+  }
+  const code = record['code'];
+  if (typeof code === 'number' || typeof code === 'string') {
+    return '错误码 ' + code.toString();
+  }
+  return '未知错误';
 }

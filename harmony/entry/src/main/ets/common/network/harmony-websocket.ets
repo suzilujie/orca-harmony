@@ -176,8 +176,23 @@ function asError(error: Object | null): Error {
   if (error instanceof Error) {
     return error;
   }
-  const message = error !== null && (error as BusinessError).message !== undefined
-    ? (error as BusinessError).message
-    : String(error);
-  return new Error(message);
+  return new Error(describeError(error));
+}
+
+/** 从非 Error 对象里取可读文案，避免把 `[object Object]` 直接展示给用户 */
+function describeError(error: Object | null): string {
+  if (error === null) {
+    return '未知错误';
+  }
+  if (typeof error === 'string') {
+    return error as string;
+  }
+  const businessError = error as BusinessError;
+  if (typeof businessError.message === 'string' && businessError.message.length > 0) {
+    return businessError.message;
+  }
+  if (businessError.code !== undefined) {
+    return '错误码 ' + businessError.code.toString();
+  }
+  return '未知错误';
 }
