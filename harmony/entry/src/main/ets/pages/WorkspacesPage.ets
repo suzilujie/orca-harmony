@@ -16,6 +16,7 @@ export struct WorkspacesPage {
   endpoint: string = '';
   @Prop @Watch('onConnectionStateChange') connectionState: DirectConnectionState = 'idle';
   onOpenSessions: (worktree: string) => void = (_worktree: string): void => {};
+  onOpenFiles: (worktree: string) => void = (_worktree: string): void => {};
   onOpenTerminals: (worktree: string) => void = (_worktree: string): void => {};
   onOpenDiff: (worktree: string) => void = (_worktree: string): void => {};
   @State private worktrees: WorktreeRow[] = [];
@@ -261,6 +262,14 @@ export struct WorkspacesPage {
                   .padding({ top: MobileSpacing.xsm, bottom: MobileSpacing.xsm, right: MobileSpacing.lg })
                   .onClick((): void => {
                     this.onOpenTerminals(row.id);
+                  })
+                Text('文件')
+                  .fontSize(MobileType.rowSubtitle)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(MobileColor.accentBlue)
+                  .padding({ top: MobileSpacing.xsm, bottom: MobileSpacing.xsm, right: MobileSpacing.lg })
+                  .onClick((): void => {
+                    this.onOpenFiles(row.id);
                   })
                 Text('改动')
                   .fontSize(MobileType.rowSubtitle)

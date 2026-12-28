@@ -22,8 +22,9 @@ import { SettingsPage } from './SettingsPage';
 import { SessionsPage } from './SessionsPage';
 import { ChatPage } from './ChatPage';
 import { AutomationsPage } from './AutomationsPage';
+import { FilesPage } from './FilesPage';
 
-type AppPage = 'pairing' | 'workspaces' | 'sessions' | 'chat' | 'terminals' | 'terminal' | 'diff' | 'settings' | 'automations';
+type AppPage = 'pairing' | 'workspaces' | 'sessions' | 'chat' | 'terminals' | 'terminal' | 'diff' | 'files' | 'settings' | 'automations';
 
 @Entry
 @Component
@@ -78,7 +79,8 @@ struct Index {
       this.page = 'settings';
       return true;
     }
-    if (this.page === 'sessions' || this.page === 'terminals' || this.page === 'diff' || this.page === 'settings') {
+    if (this.page === 'sessions' || this.page === 'terminals' || this.page === 'diff' || this.page === 'files' ||
+      this.page === 'settings') {
       this.page = 'workspaces';
       return true;
     }
@@ -236,6 +238,10 @@ struct Index {
                 this.activeWorktree = worktree;
                 this.page = 'sessions';
               },
+              onOpenFiles: (worktree: string): void => {
+                this.activeWorktree = worktree;
+                this.page = 'files';
+              },
               onOpenTerminals: (worktree: string): void => {
                 this.activeWorktree = worktree;
                 this.page = 'terminals';
@@ -285,6 +291,14 @@ struct Index {
             DiffPage({
               controller: this.controller,
               initialWorktree: this.activeWorktree,
+              onBack: (): void => {
+                this.page = 'workspaces';
+              }
+            })
+          } else if (this.page === 'files') {
+            FilesPage({
+              controller: this.controller,
+              worktree: this.activeWorktree,
               onBack: (): void => {
                 this.page = 'workspaces';
               }
