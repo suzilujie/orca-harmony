@@ -32,7 +32,7 @@ export struct SessionsPage {
       return;
     }
     this.message = '正在加载…';
-    const params: SessionTabsListParams = { worktree: this.worktree };
+    const params: SessionTabsListParams = { worktree: 'id:' + this.worktree };
     controller.rpc.request('session.tabs.list', params).then((result: Object | null): void => {
       const rows = parseChatTabs(result);
       this.tabs = rows;

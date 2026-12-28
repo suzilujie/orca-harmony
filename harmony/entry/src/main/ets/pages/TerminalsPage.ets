@@ -8,6 +8,34 @@ import { TerminalListRequest } from '../common/session/rpc-params';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { parseTerminalList, TerminalRow } from '../common/workspace/workspace-models';
 
+interface CreateTerminalTabParams {
+  worktree: string;
+}
+
+interface CreatedTerminalTab {
+  handle: string;
+  tabId: string;
+}
+
+/** 读取 session.tabs.createTerminal 的回包：只关心新标签 id 与可订阅的终端句柄 */
+function parseCreatedTerminalTab(result: Object | null): CreatedTerminalTab | null {
+  if (result === null || typeof result !== 'object' || Array.isArray(result)) {
+    return null;
+  }
+  const root = result as Record<string, Object | null>;
+  const tab = root['tab'];
+  if (tab === null || typeof tab !== 'object' || Array.isArray(tab)) {
+    return null;
+  }
+  const fields = tab as Record<string, Object | null>;
+  const id = fields['id'];
+  const terminal = fields['terminal'];
+  return {
+    tabId: typeof id === 'string' ? id : '',
+    handle: typeof terminal === 'string' ? terminal : ''
+  };
+}
+
 @Component
 export struct TerminalsPage {
   controller: SessionController | null = null;
@@ -40,6 +68,34 @@ export struct TerminalsPage {
         : '';
     }, (error: Object): void => {
       this.message = '加载终端失败：' + (error as Error).message;
+    });
+  }
+
+  private createTerminal(): void {
+    const controller = this.controller;
+    if (controller === null) {
+      this.message = '未连接';
+      return;
+    }
+    if (this.worktree.length === 0) {
+      this.message = '请从工作区卡片进入后再新建终端';
+      return;
+    }
+    this.message = '正在新建终端…';
+    const params: CreateTerminalTabParams = { worktree: 'id:' + this.worktree };
+    controller.rpc.request('session.tabs.createTerminal', params).then((result: Object | null): void => {
+      const created = parseCreatedTerminalTab(result);
+      if (created === null) {
+        this.message = '主机没有返回新终端信息';
+        return;
+      }
+      this.message = '';
+      this.refresh();
+      if (created.handle.length > 0) {
+        this.onOpenTerminal(created.handle);
+      }
+    }, (error: Object): void => {
+      this.message = '新建终端失败：' + (error as Error).message;
     });
   }
 
@@ -76,6 +132,13 @@ export struct TerminalsPage {
         .alignItems(HorizontalAlign.Start)
         .margin({ left: MobileSpacing.xs })
         .layoutWeight(1)
+        Text('新建')
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.accentBlue)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+          .onClick((): void => {
+            this.createTerminal();
+          })
         Text('刷新')
           .fontSize(MobileType.rowSubtitle)
           .fontColor(MobileColor.accentBlue)

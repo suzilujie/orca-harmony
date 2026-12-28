@@ -17,6 +17,10 @@ import { TerminalView } from '../components/TerminalView';
 /** 终端画布固定深色底，画布内文字不随系统深浅色切换，故取固定浅灰 */
 const TERMINAL_CANVAS_MUTED_TEXT = '#94a3b8';
 
+interface TerminalCloseParams {
+  terminal: string;
+}
+
 class TerminalPageCallbacks implements TerminalSubscriptionCallbacks {
   private readonly page: TerminalPage;
 
@@ -146,6 +150,21 @@ export struct TerminalPage {
     return MobileColor.accentBlue;
   }
 
+  private closeTerminal(): void {
+    const controller = this.controller;
+    if (controller === null) {
+      this.onBack();
+      return;
+    }
+    const params: TerminalCloseParams = { terminal: this.terminalHandle };
+    this.status = '正在关闭终端…';
+    controller.rpc.request('terminal.close', params).then((_result: Object | null): void => {
+      this.onBack();
+    }, (error: Object): void => {
+      this.status = '关闭终端失败：' + (error as Error).message;
+    });
+  }
+
   build() {
     Column() {
       Row() {
@@ -172,6 +191,13 @@ export struct TerminalPage {
         .alignItems(HorizontalAlign.Start)
         .margin({ left: MobileSpacing.xs })
         .layoutWeight(1)
+        Text('关闭')
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.statusRed)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+          .onClick((): void => {
+            this.closeTerminal();
+          })
         Text(this.pillLabel())
           .fontSize(MobileType.meta)
           .fontColor(this.pillColor())
