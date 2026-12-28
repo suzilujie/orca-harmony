@@ -29,3 +29,17 @@ export function describeAgentSessionError(message: string, refusalCode: string, 
   }
   return '这个会话暂时无法在手机端打开结构化对话，请到电脑上查看';
 }
+
+/** 继续中断回合的结果文案：成功、等待或已被替代时返回空串，其余给出可读提示 */
+export function describeContinueOutcome(outcome: string, reason: string): string {
+  if (outcome === 'continued' || outcome === 'pending' || outcome === 'superseded') {
+    return '';
+  }
+  if (outcome === 'refused') {
+    return reason.length > 0 ? '无法继续该回合：' + reason : '主机拒绝继续该回合';
+  }
+  if (outcome === 'unknown') {
+    return '继续回合结果未知，请稍后查看会话状态';
+  }
+  return outcome.length > 0 ? '继续回合返回未知结果：' + outcome : '主机没有返回继续结果';
+}

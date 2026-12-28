@@ -29,18 +29,52 @@ export struct ChatPage {
   @State private turnRunning: boolean = false;
   @State private streamOpen: boolean = false;
   @State private expandedReasoning: string[] = [];
+  @State private actionBusy: boolean = false;
+  @State private followBottom: boolean = true;
   @State private listening: boolean = false;
   @State private speechBaseDraft: string = '';
   private client: AgentChatClient | null = null;
   private readonly speech: SpeechInput = new SpeechInput();
+  private readonly listScroller: Scroller = new Scroller();
+  private scrollScheduled: boolean = false;
+  private scrollTimer: number = -1;
 
   aboutToAppear(): void {
     this.openClient();
   }
 
   aboutToDisappear(): void {
+    this.clearScrollTimer();
     this.speech.dispose();
     this.closeClient();
+  }
+
+  private clearScrollTimer(): void {
+    if (this.scrollTimer >= 0) {
+      clearTimeout(this.scrollTimer);
+      this.scrollTimer = -1;
+    }
+    this.scrollScheduled = false;
+  }
+
+  /** 下一拍滚到底部：只在用户仍处于跟随底部状态时生效 */
+  private scheduleScrollToBottom(): void {
+    if (!this.followBottom || this.scrollScheduled) {
+      return;
+    }
+    this.scrollScheduled = true;
+    this.scrollTimer = setTimeout((): void => {
+      this.scrollTimer = -1;
+      this.scrollScheduled = false;
+      if (visibleRows(this.rows).length > 0) {
+        this.listScroller.scrollEdge(Edge.Bottom);
+      }
+    }, 30);
+  }
+
+  private onListScrollIndex(end: number): void {
+    const total = visibleRows(this.rows).length;
+    this.followBottom = total === 0 || end >= total - 1;
   }
 
   /** 申请麦克风权限后开始语音输入；再次点击结束收音。 */
@@ -101,6 +135,9 @@ export struct ChatPage {
     this.busy = false;
     this.turnRunning = false;
     this.expandedReasoning = [];
+    this.actionBusy = false;
+    this.followBottom = true;
+    this.clearScrollTimer();
     this.streamOpen = false;
     this.openClient();
   }
@@ -112,6 +149,7 @@ export struct ChatPage {
       return;
     }
     let holder: AgentChatClient | null = null;
+    this.followBottom = true;
     const client = new AgentChatClient(controller.rpc, this.sessionId, {
       onUpdate: (): void => {
         const active = holder;
@@ -123,16 +161,19 @@ export struct ChatPage {
         this.turnRunning = active.isWorking();
         this.streamOpen = true;
         this.statusText = '';
+        this.scheduleScrollToBottom();
       },
       onError: (message: string, refusalCode: string, refusalReason: string): void => {
         this.streamOpen = false;
         this.turnRunning = false;
+        this.actionBusy = false;
         this.statusText = '';
         this.errorText = describeAgentSessionError(message, refusalCode, refusalReason);
       },
       onClosed: (): void => {
         this.streamOpen = false;
         this.turnRunning = false;
+        this.actionBusy = false;
         this.statusText = '会话流已结束';
       }
     });
@@ -203,6 +244,7 @@ export struct ChatPage {
     this.draft = '';
     this.errorText = '';
     this.busy = true;
+    this.followBottom = true;
     client.send(text).then((message: string): void => {
       this.busy = client.isSending();
       this.turnRunning = client.isWorking();
@@ -228,14 +270,16 @@ export struct ChatPage {
 
   private answerOption(row: ChatRow, optionId: string): void {
     const client = this.client;
-    if (client === null) {
+    if (client === null || this.actionBusy) {
       return;
     }
     this.errorText = '';
+    this.actionBusy = true;
     const request = row.kind === 'approval'
       ? client.respondApproval(row, optionId)
       : client.respondQuestion(row, optionId);
     request.then((message: string): void => {
+      this.actionBusy = false;
       if (message.length > 0) {
         this.errorText = message;
       }
@@ -244,7 +288,7 @@ export struct ChatPage {
 
   private continueTurn(): void {
     const client = this.client;
-    if (client === null) {
+    if (client === null || this.actionBusy) {
       return;
     }
     const turnItemId = this.lastInterruptedTurnId();
@@ -252,7 +296,10 @@ export struct ChatPage {
       return;
     }
     this.errorText = '';
+    this.actionBusy = true;
+    this.followBottom = true;
     client.continueInterrupted(turnItemId).then((message: string): void => {
+      this.actionBusy = false;
       if (message.length > 0) {
         this.errorText = message;
       }
@@ -279,6 +326,14 @@ export struct ChatPage {
           .fontColor(MobileColor.textMuted)
           .width('100%')
           .margin({ top: MobileSpacing.xs })
+      } else if (row.options.length === 0) {
+        Text(row.kind === 'approval'
+          ? '该确认需要在电脑端处理'
+          : '该提问包含多个问题、多选或自由输入，请在电脑端回答')
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textSecondary)
+          .width('100%')
+          .margin({ top: MobileSpacing.xs })
       } else {
         Column() {
           ForEach(row.options, (option: PromptOptionRow) => {
@@ -303,6 +358,7 @@ export struct ChatPage {
             .borderRadius(MobileRadii.control)
             .margin({ top: MobileSpacing.xs })
             .alignItems(HorizontalAlign.Start)
+            .opacity(this.actionBusy ? 0.5 : 1)
             .onClick((): void => {
               this.answerOption(row, option.id);
             })
@@ -401,6 +457,7 @@ export struct ChatPage {
           Text('继续')
             .fontSize(MobileType.meta)
             .fontColor(MobileColor.accentBlue)
+            .opacity(this.actionBusy ? 0.5 : 1)
             .onClick((): void => {
               this.continueTurn();
             })
@@ -476,7 +533,7 @@ export struct ChatPage {
           .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
       }
 
-      List() {
+      List({ scroller: this.listScroller }) {
         ForEach(visibleRows(this.rows), (row: ChatRow) => {
           ListItem() {
             this.rowView(row)
@@ -487,6 +544,9 @@ export struct ChatPage {
       .layoutWeight(1)
       .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xs })
       .scrollBar(BarState.Off)
+      .onScrollIndex((_start: number, end: number, _center: number): void => {
+        this.onListScrollIndex(end);
+      })
 
       Column() {
         Row() {

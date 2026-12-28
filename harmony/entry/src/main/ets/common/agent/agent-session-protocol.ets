@@ -64,6 +64,20 @@ export interface MutationResult {
   fence: number | null;
 }
 
+/** 继续中断回合的返回：outcome 为 continued/pending/unknown/refused/superseded */
+export interface ContinueResult {
+  outcome: string;
+  reason: string;
+}
+
+export function parseContinueResult(raw: Object | null): ContinueResult {
+  const result = recordOf(raw);
+  return {
+    outcome: stringField(result, 'outcome'),
+    reason: stringField(result, 'reason')
+  };
+}
+
 interface FingerprintPayload {
   method: string;
   sessionId: string;
@@ -376,19 +390,21 @@ export function projectItem(raw: Object): ChatRow | null {
   if (kind === 'approval') {
     const resolution = recordOf(body['resolution']);
     const state = stringField(resolution, 'state');
+    const selected = stringField(resolution, 'selectedOptionId');
     const title = stringField(body, 'title');
     const description = stringField(body, 'description');
     const toolName = stringField(body, 'toolName');
     const text = (toolName.length > 0 ? toolName + '：' : '') + title + (description.length > 0 ? '\n' + description : '');
+    const options = parseOptions(arrayField(body, 'options'));
     return {
       itemId: itemId,
       kind: 'approval',
       text: text,
       revision: revision,
       resolved: state !== 'pending',
-      resolutionLabel: resolutionLabel(state, stringField(resolution, 'selectedOptionId')),
-      selectedOptionId: stringField(resolution, 'selectedOptionId'),
-      options: parseOptions(arrayField(body, 'options')),
+      resolutionLabel: resolutionLabel(state, selected, optionLabel(options, selected)),
+      selectedOptionId: selected,
+      options: options,
       pendingPrompt: state === 'pending',
       turnId: turnId,
       state: state
@@ -397,15 +413,28 @@ export function projectItem(raw: Object): ChatRow | null {
   if (kind === 'question') {
     const resolution = recordOf(body['resolution']);
     const state = stringField(resolution, 'state');
+    const selected = stringField(resolution, 'selectedOptionId');
+    const questionsRaw = arrayField(body, 'questions');
+    let options = parseOptions(arrayField(body, 'options'));
+    if (options.length === 0 && questionsRaw.length === 1) {
+      const only = recordOf(questionsRaw[0]);
+      if (only !== null && only['multiSelect'] !== true) {
+        options = parseOptions(arrayField(only, 'options'));
+      }
+    }
+    let selectedLabel = optionLabel(options, selected);
+    if (selectedLabel.length === 0 && selected.length > 0) {
+      selectedLabel = questionOptionLabel(questionsRaw, selected);
+    }
     return {
       itemId: itemId,
       kind: 'question',
       text: stringField(body, 'question'),
       revision: revision,
       resolved: state !== 'pending',
-      resolutionLabel: resolutionLabel(state, stringField(resolution, 'selectedOptionId')),
-      selectedOptionId: stringField(resolution, 'selectedOptionId'),
-      options: parseOptions(arrayField(body, 'options')),
+      resolutionLabel: resolutionLabel(state, selected, selectedLabel),
+      selectedOptionId: selected,
+      options: options,
       pendingPrompt: state === 'pending',
       turnId: turnId,
       state: state
@@ -438,7 +467,30 @@ function simpleRow(itemId: string, kind: ChatRowKind, text: string, revision: nu
   };
 }
 
-function resolutionLabel(state: string, selectedOptionId: string): string {
+function optionLabel(options: PromptOptionRow[], optionId: string): string {
+  for (let i = 0; i < options.length; i++) {
+    if (options[i].id === optionId) {
+      return options[i].label;
+    }
+  }
+  return '';
+}
+
+function questionOptionLabel(questionsRaw: Object[], optionId: string): string {
+  for (let i = 0; i < questionsRaw.length; i++) {
+    const question = recordOf(questionsRaw[i]);
+    if (question === null) {
+      continue;
+    }
+    const label = optionLabel(parseOptions(arrayField(question, 'options')), optionId);
+    if (label.length > 0) {
+      return label;
+    }
+  }
+  return '';
+}
+
+function resolutionLabel(state: string, selectedOptionId: string, selectedLabel: string): string {
   if (state === 'pending') {
     return '等待回答';
   }
@@ -446,7 +498,7 @@ function resolutionLabel(state: string, selectedOptionId: string): string {
     return '已取消';
   }
   if (selectedOptionId.length > 0) {
-    return '已选 ' + selectedOptionId;
+    return '已选 ' + (selectedLabel.length > 0 ? selectedLabel : selectedOptionId);
   }
   return state.length > 0 ? '已处理（' + state + '）' : '已处理';
 }
@@ -591,8 +643,14 @@ export function mergeRows(existing: ChatRow[], upserts: ChatRow[], removedIds: s
   return rows;
 }
 
-/** 展示过滤：隐藏空状态、空思考与已完成/运行中的回合；只保留中断与未确认回合行 */
+/** 展示过滤：隐藏空状态、空思考与已完成/运行中的回合；仅最新且中断/未确认的回合保留 */
 export function visibleRows(rows: ChatRow[]): ChatRow[] {
+  let latestTurnIndex = -1;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].kind === 'turn') {
+      latestTurnIndex = i;
+    }
+  }
   const visible: ChatRow[] = [];
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -603,7 +661,7 @@ export function visibleRows(rows: ChatRow[]): ChatRow[] {
       continue;
     }
     if (row.kind === 'turn') {
-      if (row.state === 'interrupted' || row.state === 'unverifiable') {
+      if (i === latestTurnIndex && (row.state === 'interrupted' || row.state === 'unverifiable')) {
         visible.push(row);
       }
       continue;

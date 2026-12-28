@@ -1,8 +1,9 @@
 /**
  * 聊天客户端（agent chat client）：封装一个会话的订阅与变更调用。
  * 订阅走 agentSession.subscribe，把快照、批次、重置事件合并成聊天行；
- * 发送、停止、审批、提问与继续都带同一份变更信封（mutation envelope），信封里的
- * 期望运行栅栏（expectedRuntimeFence）跟随最近一次事件更新。
+ * 发送、停止、审批、提问带同一份变更信封（mutation envelope），信封里的
+ * 期望运行栅栏（expectedRuntimeFence）跟随最近一次事件前进；继续中断回合是普通参数调用，
+ * 只传 sessionId 与 turnItemId，返回 outcome 文案。
  */
 
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
@@ -15,10 +16,12 @@ import {
   latestTurnState,
   mergeRows,
   MutationEnvelope,
+  parseContinueResult,
   parseMutationResult,
   parseSubscribeEvent,
   SubscribeEvent
 } from './agent-session-protocol';
+import { describeContinueOutcome } from './agent-session-error-text';
 
 /** 发送请求的单独超时：即使主机在等交接，也留足冷启动时间，不用默认 15 秒 */
 const SEND_REQUEST_TIMEOUT_MS = 30000;
@@ -72,11 +75,8 @@ interface ApprovalParams extends EnvelopeParams {
   optionId: string;
 }
 
-interface ContinueFields {
-  turnItemId: string;
-}
-
-interface ContinueParams extends EnvelopeParams {
+interface ContinueParams {
+  sessionId: string;
   turnItemId: string;
 }
 
@@ -293,15 +293,22 @@ export class AgentChatClient {
     return this.dispatch(envelope, this.rpc.request('agentSession.respondToQuestion', params), false);
   }
 
-  /** 继续被中断的回合，参数是回合条目的 id */
+  /** 继续被中断的回合：严格只传 { sessionId, turnItemId }，返回按 outcome 区分的提示 */
   continueInterrupted(turnItemId: string): Promise<string> {
     const blocked = this.guard();
     if (blocked.length > 0) {
       return Promise.resolve(blocked);
     }
-    const fields: ContinueFields = { turnItemId: turnItemId };
-    const envelope = this.envelopeFor('agentSession.continueInterrupted', fields);
-    const params: ContinueParams = { envelope: envelope, turnItemId: turnItemId };
-    return this.dispatch(envelope, this.rpc.request('agentSession.continueInterrupted', params), false);
+    const params: ContinueParams = { sessionId: this.sessionId, turnItemId: turnItemId };
+    return this.rpc.request('agentSession.continueInterrupted', params).then(
+      (result: Object | null): string => {
+        const parsed = parseContinueResult(result);
+        return describeContinueOutcome(parsed.outcome, parsed.reason);
+      },
+      (error: Object): string => {
+        const message = (error as Error).message;
+        return typeof message === 'string' && message.length > 0 ? message : '继续请求失败';
+      }
+    );
   }
 }

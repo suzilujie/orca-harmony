@@ -6,6 +6,7 @@ import {
   latestTurnState,
   mergeRows,
   parseChatTabs,
+  parseContinueResult,
   parseMutationResult,
   parseSubscribeEvent,
   payloadFingerprint,
@@ -19,7 +20,10 @@ import {
   STRUCTURED_AGENT_SESSION_CAPABILITY,
   agentSessionClientCapabilities
 } from '../../../main/ets/common/agent/agent-session-capabilities';
-import { describeAgentSessionError } from '../../../main/ets/common/agent/agent-session-error-text';
+import {
+  describeAgentSessionError,
+  describeContinueOutcome
+} from '../../../main/ets/common/agent/agent-session-error-text';
 
 interface SendBodyFixture {
   kind: string;
@@ -116,6 +120,21 @@ interface ApprovalBodyFixture {
   toolName: string;
   description: string;
   options: OptionFixture[];
+  resolution: ResolutionFixture;
+}
+
+interface QuestionFieldFixture {
+  id: string;
+  question: string;
+  multiSelect: boolean;
+  options: OptionFixture[];
+}
+
+interface QuestionBodyFixture {
+  kind: string;
+  question: string;
+  options: OptionFixture[];
+  questions: QuestionFieldFixture[];
   resolution: ResolutionFixture;
 }
 
@@ -241,6 +260,87 @@ export default function agentSessionProtocolTest() {
         expect(approvalRow.options[0].id).assertEqual('allow_once');
         expect(approvalRow.text).assertEqual('bash：执行命令\nrm -rf build');
       }
+      const resolved: ResolutionFixture = { state: 'resolved', selectedOptionId: 'allow_once' };
+      const resolvedApproval: ApprovalBodyFixture = {
+        kind: 'approval',
+        title: '执行命令',
+        toolName: 'bash',
+        description: '',
+        options: [allow, deny],
+        resolution: resolved
+      };
+      const resolvedItem: ItemFixture = { itemId: 'i2', revision: 4, body: resolvedApproval };
+      const resolvedRow = projectItem(resolvedItem);
+      expect(resolvedRow !== null).assertTrue();
+      if (resolvedRow !== null) {
+        expect(resolvedRow.resolved).assertTrue();
+        expect(resolvedRow.resolutionLabel).assertEqual('已选 允许一次');
+      }
+    });
+
+    it('projects_question_options_from_questions_and_keeps_latest_turn_only', 0, () => {
+      const questionOptions: OptionFixture[] = [
+        { id: 'q1', label: '方案 A', intent: '' },
+        { id: 'q2', label: '方案 B', intent: '' }
+      ];
+      const questionFields: QuestionFieldFixture[] = [
+        { id: 'field1', question: '选哪个？', multiSelect: false, options: questionOptions }
+      ];
+      const pending: ResolutionFixture = { state: 'pending', selectedOptionId: null };
+      const single: QuestionBodyFixture = {
+        kind: 'question',
+        question: '选哪个？',
+        options: [],
+        questions: questionFields,
+        resolution: pending
+      };
+      const singleItem: ItemFixture = { itemId: 'q1', revision: 2, body: single };
+      const singleRow = projectItem(singleItem);
+      expect(singleRow !== null).assertTrue();
+      if (singleRow !== null) {
+        expect(singleRow.kind).assertEqual('question');
+        expect(singleRow.options.length).assertEqual(2);
+        expect(singleRow.options[0].label).assertEqual('方案 A');
+      }
+      const answered: ResolutionFixture = { state: 'resolved', selectedOptionId: 'q1' };
+      const answeredBody: QuestionBodyFixture = {
+        kind: 'question',
+        question: '选哪个？',
+        options: [],
+        questions: [questionFields[0], questionFields[0]],
+        resolution: answered
+      };
+      const answeredItem: ItemFixture = { itemId: 'q2', revision: 3, body: answeredBody };
+      const answeredRow = projectItem(answeredItem);
+      expect(answeredRow !== null).assertTrue();
+      if (answeredRow !== null) {
+        expect(answeredRow.options.length).assertEqual(0);
+        expect(answeredRow.resolutionLabel).assertEqual('已选 方案 A');
+      }
+
+      const interruptedBody: ItemBodyFixture = { kind: 'turn', state: 'interrupted' };
+      const completedBody: ItemBodyFixture = { kind: 'turn', state: 'completed' };
+      const interruptedItem: ItemFixture = { itemId: 't1', revision: 5, body: interruptedBody };
+      const completedItem: ItemFixture = { itemId: 't2', revision: 6, body: completedBody };
+      const interruptedRow = projectItem(interruptedItem);
+      const completedRow = projectItem(completedItem);
+      expect(interruptedRow !== null && completedRow !== null).assertTrue();
+      if (interruptedRow !== null && completedRow !== null) {
+        const oldCutOnly: ChatRow[] = [interruptedRow, completedRow];
+        expect(visibleRows(oldCutOnly).length).assertEqual(0);
+        expect(visibleRows([completedRow, interruptedRow]).length).assertEqual(1);
+      }
+
+      const continued = parseContinueResult(JSON.parse(
+        '{"sessionId":"s1","outcome":"refused","reason":"not_interrupted"}') as Object);
+      expect(continued.outcome).assertEqual('refused');
+      expect(continued.reason).assertEqual('not_interrupted');
+      expect(describeContinueOutcome('continued', '')).assertEqual('');
+      expect(describeContinueOutcome('pending', '')).assertEqual('');
+      expect(describeContinueOutcome('superseded', '')).assertEqual('');
+      expect(describeContinueOutcome('refused', 'not_interrupted')).assertEqual('无法继续该回合：not_interrupted');
+      expect(describeContinueOutcome('refused', '')).assertEqual('主机拒绝继续该回合');
+      expect(describeContinueOutcome('unknown', '')).assertEqual('继续回合结果未知，请稍后查看会话状态');
     });
 
     it('snapshot_then_batch_merges_and_removes', 0, () => {
