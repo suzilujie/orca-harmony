@@ -6,6 +6,7 @@
 import { SessionController } from '../common/session/session-controller';
 import { TerminalListRequest } from '../common/session/rpc-params';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 import { parseTerminalList, TerminalRow } from '../common/workspace/workspace-models';
 
 interface CreateTerminalTabParams {
@@ -220,6 +221,7 @@ export struct TerminalsPage {
     }
     .width('100%')
     .height('100%')
+    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
     .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)
   }

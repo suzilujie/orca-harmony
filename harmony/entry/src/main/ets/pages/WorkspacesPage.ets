@@ -8,6 +8,7 @@ import { SessionController } from '../common/session/session-controller';
 import { RepoListRequest, WorktreePsRequest } from '../common/session/rpc-params';
 import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 import { parseRepoList, parseWorktreePs, RepoRow, WorktreeRow } from '../common/workspace/workspace-models';
 
 @Component
@@ -307,6 +308,7 @@ export struct WorkspacesPage {
     }
     .width('100%')
     .height('100%')
+    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
     .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.lg })
     .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)

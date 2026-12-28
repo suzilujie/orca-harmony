@@ -11,6 +11,7 @@ import {
   parseAutomationList
 } from '../common/automation/automation-models';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 
 interface AutomationListParams {
   selector?: Object;
@@ -166,6 +167,7 @@ export struct AutomationsPage {
     }
     .width('100%')
     .height('100%')
+    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
     .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)
   }

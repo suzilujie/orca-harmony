@@ -6,6 +6,7 @@
 import { SessionController } from '../common/session/session-controller';
 import { ChatTabRow, parseChatTabs } from '../common/agent/agent-session-protocol';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 
 interface SessionTabsListParams {
   worktree: string;
@@ -18,6 +19,8 @@ export struct SessionsPage {
   onOpenSession: (sessionId: string, title: string, agent: string) => void =
     (_sessionId: string, _title: string, _agent: string): void => {};
   onBack: () => void = () => {};
+  @Prop embedded: boolean = false;
+  @Prop selectedSessionId: string = '';
   @State private tabs: ChatTabRow[] = [];
   @State private message: string = '正在加载…';
 
@@ -45,15 +48,17 @@ export struct SessionsPage {
   build() {
     Column() {
       Row() {
-        Text('‹')
-          .fontSize(26)
-          .fontColor(MobileColor.accentBlue)
-          .width(36)
-          .height(36)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => {
-            this.onBack();
-          })
+        if (!this.embedded) {
+          Text('‹')
+            .fontSize(26)
+            .fontColor(MobileColor.accentBlue)
+            .width(36)
+            .height(36)
+            .textAlign(TextAlign.Center)
+            .onClick((): void => {
+              this.onBack();
+            })
+        }
         Column() {
           Text('会话')
             .fontSize(MobileType.detailTitle)
@@ -66,7 +71,7 @@ export struct SessionsPage {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
         .alignItems(HorizontalAlign.Start)
-        .margin({ left: MobileSpacing.xs })
+        .margin({ left: this.embedded ? 0 : MobileSpacing.xs })
         .layoutWeight(1)
         Text('刷新')
           .fontSize(MobileType.rowSubtitle)
@@ -96,7 +101,7 @@ export struct SessionsPage {
                   Column() {
                     Text(tab.title.length > 0 ? tab.title : tab.sessionId)
                       .fontSize(MobileType.rowTitle)
-                      .fontColor(MobileColor.textPrimary)
+                      .fontColor(this.selectedSessionId === tab.sessionId ? MobileColor.accentBlue : MobileColor.textPrimary)
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                     Text((tab.agent.length > 0 ? tab.agent + ' · ' : '') + tab.sessionId)
@@ -137,6 +142,7 @@ export struct SessionsPage {
     }
     .width('100%')
     .height('100%')
+    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
     .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)
   }

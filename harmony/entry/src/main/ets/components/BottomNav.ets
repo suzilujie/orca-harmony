@@ -6,13 +6,13 @@
 
 import { MobileColor, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 
-interface NavItem {
+export interface NavItem {
   key: string;
   label: string;
   icon: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
+export const NAV_ITEMS: NavItem[] = [
   { key: 'workspaces', label: '工作区', icon: '▦' },
   { key: 'terminals', label: '终端', icon: '▸' },
   { key: 'diff', label: '改动', icon: '±' },

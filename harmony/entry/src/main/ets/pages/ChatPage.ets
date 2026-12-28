@@ -8,13 +8,15 @@ import { SessionController } from '../common/session/session-controller';
 import { AgentChatClient } from '../common/agent/agent-chat-client';
 import { ChatRow, PromptOptionRow, visibleRows } from '../common/agent/agent-session-protocol';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 
 @Component
 export struct ChatPage {
   controller: SessionController | null = null;
-  sessionId: string = '';
-  title: string = '';
-  agent: string = '';
+  @Prop @Watch('onSessionIdChange') sessionId: string = '';
+  @Prop title: string = '';
+  @Prop agent: string = '';
+  @Prop embedded: boolean = false;
   onBack: () => void = () => {};
   @State private rows: ChatRow[] = [];
   @State private draft: string = '';
@@ -25,6 +27,26 @@ export struct ChatPage {
   private client: AgentChatClient | null = null;
 
   aboutToAppear(): void {
+    this.openClient();
+  }
+
+  aboutToDisappear(): void {
+    this.closeClient();
+  }
+
+  /** 宽屏双列下切换左侧会话时重新订阅：关闭旧客户端并清空视图状态。 */
+  private onSessionIdChange(): void {
+    this.closeClient();
+    this.rows = [];
+    this.draft = '';
+    this.errorText = '';
+    this.statusText = '正在打开会话…';
+    this.busy = false;
+    this.streamOpen = false;
+    this.openClient();
+  }
+
+  private openClient(): void {
     const controller = this.controller;
     if (controller === null) {
       this.statusText = '未连接';
@@ -59,7 +81,7 @@ export struct ChatPage {
     client.open();
   }
 
-  aboutToDisappear(): void {
+  private closeClient(): void {
     const client = this.client;
     this.client = null;
     if (client !== null) {
@@ -296,15 +318,17 @@ export struct ChatPage {
   build() {
     Column() {
       Row() {
-        Text('‹')
-          .fontSize(26)
-          .fontColor(MobileColor.accentBlue)
-          .width(36)
-          .height(36)
-          .textAlign(TextAlign.Center)
-          .onClick((): void => {
-            this.onBack();
-          })
+        if (!this.embedded) {
+          Text('‹')
+            .fontSize(26)
+            .fontColor(MobileColor.accentBlue)
+            .width(36)
+            .height(36)
+            .textAlign(TextAlign.Center)
+            .onClick((): void => {
+              this.onBack();
+            })
+        }
         Column() {
           Text(this.title.length > 0 ? this.title : '会话')
             .fontSize(MobileType.detailTitle)
@@ -319,7 +343,7 @@ export struct ChatPage {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
         .alignItems(HorizontalAlign.Start)
-        .margin({ left: MobileSpacing.xs })
+        .margin({ left: this.embedded ? 0 : MobileSpacing.xs })
         .layoutWeight(1)
         if (this.streamOpen) {
           Text('停止')
@@ -398,6 +422,7 @@ export struct ChatPage {
     }
     .width('100%')
     .height('100%')
+    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
     .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)
   }

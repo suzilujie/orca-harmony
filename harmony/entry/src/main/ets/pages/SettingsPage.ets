@@ -6,6 +6,7 @@
 import { PairedHost } from '../common/store/pairing-store';
 import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 
 @Component
 export struct SettingsPage {
@@ -273,6 +274,7 @@ export struct SettingsPage {
     }
     .width('100%')
     .height('100%')
+    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
     .backgroundColor(MobileColor.groupedPage)
     .scrollBar(BarState.Off)
     .align(Alignment.TopStart)

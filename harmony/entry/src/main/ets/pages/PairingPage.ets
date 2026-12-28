@@ -11,6 +11,7 @@ import { parsePairingCodeDetailed } from '../common/pairing/pairing-code';
 import { hostFromPairingOffer } from '../common/session/offer-adapter';
 import { PairedHost } from '../common/store/pairing-store';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
+import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 
 @Component
 export struct PairingPage {
@@ -149,6 +150,7 @@ export struct PairingPage {
     }
     .width('100%')
     .height('100%')
+    .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
     .backgroundColor(MobileColor.bgBase)
   }
 }
