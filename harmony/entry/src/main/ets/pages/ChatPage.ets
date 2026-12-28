@@ -573,18 +573,24 @@ export struct ChatPage {
             .onClick((): void => {
               this.toggleVoice();
             })
-          Text(this.busy ? '发送中' : (this.turnRunning ? '生成中' : '发送'))
+          Text(this.busy ? '发送中' : (this.turnRunning ? (this.streamOpen ? '停止' : '生成中') : '发送'))
             .fontSize(MobileType.rowSubtitle)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.busy || this.turnRunning ? MobileColor.textMuted : MobileColor.onAccent)
+            .fontColor(this.streamOpen && this.turnRunning ? MobileColor.statusRed
+              : (this.busy || this.turnRunning ? MobileColor.textMuted : MobileColor.onAccent))
             .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
             .backgroundColor(this.busy || this.turnRunning ? MobileColor.bgRaised : MobileColor.accentBlue)
             .borderRadius(MobileRadii.control)
             .margin({ left: MobileSpacing.sm })
             .onClick((): void => {
-              if (!this.busy && !this.turnRunning) {
-                this.sendMessage();
+              if (this.busy) {
+                return;
               }
+              if (this.turnRunning) {
+                this.stopTurn();
+                return;
+              }
+              this.sendMessage();
             })
         }
         .width('100%')

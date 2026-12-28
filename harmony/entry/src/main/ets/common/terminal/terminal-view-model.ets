@@ -113,11 +113,11 @@ export class TerminalViewModel {
     if (data.length === 0) {
       return;
     }
-    const before = this.emulator.screen.getViewportLineCount();
+    const before = this.followAnchorEnd(this.emulator.screen.getViewportLineCount());
     this.emulator.feed(data);
-    const delta = this.emulator.screen.getViewportLineCount() - before;
-    if (this.scrollOffset > 0 && delta > 0) {
-      this.scrollOffset += delta;
+    const after = this.followAnchorEnd(this.emulator.screen.getViewportLineCount());
+    if (this.scrollOffset > 0 && after > before) {
+      this.scrollOffset += after - before;
     }
     this.clampScrollOffset();
     this.notify();
@@ -163,7 +163,10 @@ export class TerminalViewModel {
   }
 
   getMaxScrollOffset(): number {
-    return Math.max(0, this.emulator.screen.getViewportLineCount() - this.viewportRows);
+    const screen = this.emulator.screen;
+    const total = screen.getViewportLineCount();
+    const count = Math.min(this.viewportRows, total);
+    return Math.max(0, this.followAnchorEnd(total) - count);
   }
 
   getViewportRows(): number {
@@ -175,7 +178,10 @@ export class TerminalViewModel {
     const screen = this.emulator.screen;
     const total = screen.getViewportLineCount();
     const count = Math.min(this.viewportRows, total);
-    const end = Math.max(count, total - this.scrollOffset);
+    // 跟随底部时锚点取“光标所在行 + 1”，屏幕尚未写满时从顶部显示内容，而不是空白的最后几行。
+    const anchor = this.followAnchorEnd(total);
+    const offset = Math.max(0, Math.min(this.scrollOffset, Math.max(0, anchor - count)));
+    const end = Math.max(count, anchor - offset);
     const start = Math.max(0, end - count);
     const cursorIndex = screen.getCursorViewportIndex();
     const cursorVisible = screen.isCursorVisible();
@@ -233,6 +239,13 @@ export class TerminalViewModel {
   sendPaste(text: string): void {
     const modes = inputModesFrom(this.emulator.getModes());
     this.sendRawInput(encodeTerminalPaste(text, modes.bracketedPaste));
+  }
+
+  /** 跟随底部时的窗口末尾行（不含）：屏幕未写满窗口取视口高度，否则跟随光标所在行。 */
+  private followAnchorEnd(total: number): number {
+    const count = Math.min(this.viewportRows, total);
+    const cursorIndex = this.emulator.screen.getCursorViewportIndex();
+    return Math.min(total, Math.max(count, cursorIndex + 1));
   }
 
   private clampScrollOffset(): void {

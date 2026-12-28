@@ -164,6 +164,27 @@ export default function terminalViewModelTest() {
       expect(vm.getLastInput()).assertEqual('\r');
     });
 
+    it('shows_top_rows_when_viewport_is_shorter_than_screen_and_follows_cursor', 0, () => {
+      const vm = new TerminalViewModel({ cols: 10, rows: 6, viewportRows: 3 });
+      vm.feed('top');
+      let rows = vm.getVisibleRows();
+      expect(rows.length).assertEqual(3);
+      expect(rowPlainText(rows[0])).assertEqual('top');
+      expect(vm.getMaxScrollOffset()).assertEqual(0);
+
+      vm.feed('\r\n\r\n\r\n\r\nbottom');
+      rows = vm.getVisibleRows();
+      expect(rows.length).assertEqual(3);
+      expect(rowPlainText(rows[2])).assertEqual('bottom');
+      expect(vm.getMaxScrollOffset()).assertEqual(2);
+
+      vm.scrollBy(10);
+      expect(vm.getScrollOffset()).assertEqual(2);
+      rows = vm.getVisibleRows();
+      expect(rowPlainText(rows[0])).assertEqual('top');
+      expect(rowPlainText(rows[1])).assertEqual('');
+    });
+
     it('highlights_cursor_only_on_cursor_row_and_respects_visibility', 0, () => {
       const theme = DEFAULT_TERMINAL_RENDER_THEME;
       const vm = new TerminalViewModel({ cols: 6, rows: 2, viewportRows: 2, theme: theme });

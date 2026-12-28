@@ -5,6 +5,7 @@
  */
 
 import { common } from '@kit.AbilityKit';
+import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { SessionController } from '../common/session/session-controller';
 import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
 import { PairedHost, PairingStore } from '../common/store/pairing-store';
@@ -61,8 +62,21 @@ struct Index {
   private readonly notifier: LocalNotifier = new LocalNotifier();
   private readonly wideWatcher: WideLayoutWatcher = new WideLayoutWatcher();
   private feed: NotificationFeed | null = null;
+  /** 键盘是否弹起：弹起时收起底部标签栏，把高度让给聊天区 */
+  @State private keyboardOpen: boolean = false;
+  private mainWindow: window.Window | null = null;
+  private readonly keyboardListener = (height: number): void => {
+    this.keyboardOpen = height > 0;
+  };
 
   aboutToAppear(): void {
+    // 默认 OFFSET 避让会把整页上移，聊天头部与底栏被顶出屏幕；改成 RESIZE 让页面自身压缩重排
+    try {
+      this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+    } catch (error) {
+      // 低版本不支持时保持系统默认避让
+    }
+    this.watchKeyboard();
     try {
       this.wideWatcher.start(this.getUIContext());
     } catch (error) {
@@ -92,8 +106,37 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.unwatchKeyboard();
     this.wideWatcher.stop();
     this.stopSession();
+  }
+
+  /** 订阅主窗口键盘高度变化，记录键盘是否弹起。 */
+  private watchKeyboard(): void {
+    if (this.mainWindow !== null) {
+      return;
+    }
+    window.getLastWindow(getContext(this) as common.UIAbilityContext)
+      .then((win: window.Window): void => {
+        this.mainWindow = win;
+        win.on('keyboardHeightChange', this.keyboardListener);
+      })
+      .catch((): void => {
+        this.mainWindow = null;
+      });
+  }
+
+  private unwatchKeyboard(): void {
+    const win = this.mainWindow;
+    this.mainWindow = null;
+    if (win === null) {
+      return;
+    }
+    try {
+      win.off('keyboardHeightChange', this.keyboardListener);
+    } catch (error) {
+      // 窗口已销毁时忽略解绑失败
+    }
   }
 
   /** 系统返回键逐级回退页面；已在配对页或工作区页时交回系统默认处理。 */
@@ -614,12 +657,14 @@ struct Index {
         .width('100%')
         .layoutWeight(1)
 
-        BottomNav({
-          current: this.page,
-          onSelect: (key: string): void => {
-            this.handleTab(key);
-          }
-        })
+        if (!this.keyboardOpen) {
+          BottomNav({
+            current: this.page,
+            onSelect: (key: string): void => {
+              this.handleTab(key);
+            }
+          })
+        }
       }
     }
     .width('100%')

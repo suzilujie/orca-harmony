@@ -302,6 +302,7 @@ export class AgentChatClient {
     const params: ContinueParams = { sessionId: this.sessionId, turnItemId: turnItemId };
     return this.rpc.request('agentSession.continueInterrupted', params).then(
       (result: Object | null): string => {
+        console.info('ORCA_CONT raw=' + (result !== null ? JSON.stringify(result) : 'null'));
         const parsed = parseContinueResult(result);
         return describeContinueOutcome(parsed.outcome, parsed.reason);
       },
