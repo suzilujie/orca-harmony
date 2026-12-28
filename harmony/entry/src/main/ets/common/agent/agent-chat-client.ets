@@ -7,10 +7,12 @@
 
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { DirectRpcClient, DirectRpcSubscription } from '../rpc/direct-rpc-client';
+import { DirectRpcStreamError } from '../rpc/direct-rpc-streams';
 import {
   buildEnvelope,
   ChatRow,
   EnvelopeParams,
+  latestTurnState,
   mergeRows,
   MutationEnvelope,
   parseMutationResult,
@@ -18,9 +20,13 @@ import {
   SubscribeEvent
 } from './agent-session-protocol';
 
+/** 发送请求的单独超时：即使主机在等交接，也留足冷启动时间，不用默认 15 秒 */
+const SEND_REQUEST_TIMEOUT_MS = 30000;
+
 export interface AgentChatCallbacks {
   onUpdate: () => void;
-  onError: (message: string) => void;
+  /** message 为可展示错误文本；refusalCode / refusalReason 为主机拒绝信封的 code 与 details.reason，缺省为空串 */
+  onError: (message: string, refusalCode: string, refusalReason: string) => void;
   onClosed: () => void;
 }
 
@@ -89,7 +95,7 @@ export class AgentChatClient {
   private readonly sessionId: string;
   private readonly callbacks: AgentChatCallbacks;
   private subscription: DirectRpcSubscription | null = null;
-  private fenceValue: string | null = null;
+  private fenceValue: number | null = null;
   private rowList: ChatRow[] = [];
   private pendingOperationId: string = '';
   private disposed: boolean = false;
@@ -108,6 +114,11 @@ export class AgentChatClient {
     return this.pendingOperationId.length > 0;
   }
 
+  /** 最近一个回合正在运行（状态 running），用于「停止」显隐与生成中锁定 */
+  isWorking(): boolean {
+    return latestTurnState(this.rowList) === 'running';
+  }
+
   /** 打开订阅；重连或重复调用时先关掉旧句柄 */
   open(): void {
     if (this.disposed) {
@@ -120,7 +131,12 @@ export class AgentChatClient {
         this.handleEvent(event);
       },
       onError: (error: Error): void => {
-        this.callbacks.onError('会话订阅出错：' + error.message);
+        const message = '会话订阅出错：' + error.message;
+        if (error instanceof DirectRpcStreamError) {
+          this.callbacks.onError(message, error.refusalCode, error.refusalReason);
+          return;
+        }
+        this.callbacks.onError(message, '', '');
       },
       onClosed: (): void => {
         this.subscription = null;
@@ -151,21 +167,20 @@ export class AgentChatClient {
     if (event.kind === 'end') {
       this.callbacks.onClosed();
     } else if (event.kind === 'error') {
-      this.callbacks.onError('会话订阅出错：' + event.message);
+      this.callbacks.onError('会话订阅出错：' + event.message, '', '');
     }
     this.callbacks.onUpdate();
   }
 
+  /** 只前进不后退：迟到的变更响应不能覆盖订阅事件带来的更大 fence */
+  private adoptFence(fence: number | null): void {
+    if (fence !== null && (this.fenceValue === null || fence > this.fenceValue)) {
+      this.fenceValue = fence;
+    }
+  }
+
   private applyEvent(event: SubscribeEvent): void {
-    if (event.fence !== null) {
-      this.fenceValue = event.fence;
-    }
-    const settled = event.settledOperationIds;
-    for (let i = 0; i < settled.length; i++) {
-      if (settled[i] === this.pendingOperationId) {
-        this.pendingOperationId = '';
-      }
-    }
+    this.adoptFence(event.fence);
     if (event.kind === 'snapshot' || event.kind === 'reset') {
       this.rowList = event.rows;
       return;
@@ -185,22 +200,18 @@ export class AgentChatClient {
       this.pendingOperationId = envelope.clientOperationId;
     }
     return request.then((result: Object | null): string => {
-      const parsed = parseMutationResult(result);
-      if (!parsed.ok) {
-        if (envelope.clientOperationId === this.pendingOperationId) {
-          this.pendingOperationId = '';
-        }
-        return parsed.refusalMessage;
-      }
-      if (parsed.fence !== null) {
-        this.fenceValue = parsed.fence;
-      }
-      if (parsed.settledOperationId === envelope.clientOperationId) {
+      // 主机变更结果没有 clientOperationId：请求返回即代表本次发送已交接或被拒绝，这里统一解除锁定
+      if (trackPending && envelope.clientOperationId === this.pendingOperationId) {
         this.pendingOperationId = '';
       }
+      const parsed = parseMutationResult(result);
+      if (!parsed.ok) {
+        return parsed.refusalMessage;
+      }
+      this.adoptFence(parsed.fence);
       return '';
     }, (error: Object): string => {
-      if (envelope.clientOperationId === this.pendingOperationId) {
+      if (trackPending && envelope.clientOperationId === this.pendingOperationId) {
         this.pendingOperationId = '';
       }
       const message = (error as Error).message;
@@ -229,7 +240,11 @@ export class AgentChatClient {
     const fields: SendFields = { body: body };
     const envelope = this.envelopeFor('agentSession.send', fields);
     const params: SendParams = { envelope: envelope, body: body };
-    return this.dispatch(envelope, this.rpc.request('agentSession.send', params), true);
+    return this.dispatch(
+      envelope,
+      this.rpc.request('agentSession.send', params, SEND_REQUEST_TIMEOUT_MS),
+      true
+    );
   }
 
   /** 停止当前回合 */

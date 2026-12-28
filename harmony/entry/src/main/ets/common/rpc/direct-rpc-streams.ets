@@ -12,6 +12,21 @@ import {
 
 export type RpcStreamFields = Record<string, Object | null>;
 
+/** 流请求被主机拒绝时抛出的结构化错误：除 wire 错误码外，保留 refusal 的 code 与 details.reason。 */
+export class DirectRpcStreamError extends Error {
+  readonly code: string;
+  readonly refusalCode: string;
+  readonly refusalReason: string;
+
+  constructor(code: string, rpcMessage: string, refusalCode: string, refusalReason: string) {
+    super(code + ': ' + rpcMessage);
+    this.name = 'DirectRpcStreamError';
+    this.code = code;
+    this.refusalCode = refusalCode;
+    this.refusalReason = refusalReason;
+  }
+}
+
 export interface DirectRpcStreamCallbacks {
   onEvent: (event: Object) => void;
   onError: (error: Error) => void;
@@ -58,7 +73,15 @@ export class DirectRpcStreams {
       const errorMap = asFields(map['error']);
       const code = errorMap === null ? null : readString(errorMap, 'code');
       const message = errorMap === null ? null : readString(errorMap, 'message');
-      this.finish(entry, new Error((code ?? 'rpc_error') + ': ' + (message ?? 'RPC stream failed')));
+      const refusal = readRefusal(errorMap);
+      const refusalCode = refusal === null ? '' : (readString(refusal, 'code') ?? '');
+      const refusalReason = readRefusalReason(refusal);
+      this.finish(entry, asError(new DirectRpcStreamError(
+        code ?? 'rpc_error',
+        message ?? 'RPC stream failed',
+        refusalCode,
+        refusalReason
+      )));
       return true;
     }
     const result = map['result'];
@@ -193,4 +216,36 @@ function readString(fields: RpcStreamFields, key: string): string | null {
 function readNumber(fields: RpcStreamFields, key: string): number | null {
   const value = fields[key];
   return typeof value === 'number' && Number.isFinite(value as number) ? value as number : null;
+}
+
+/** ArkTS 不允许把 Error 子类直接传给 Error 形参，这里先收窄为 Error 再交给回调。 */
+function asError(error: Object): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+  return new Error('RPC stream failed');
+}
+
+/** 读取 error.data.refusal（主机 agent-session 拒绝信封），不存在时返回 null。 */
+function readRefusal(errorMap: RpcStreamFields | null): RpcStreamFields | null {
+  if (errorMap === null) {
+    return null;
+  }
+  const data = asFields(errorMap['data']);
+  if (data === null) {
+    return null;
+  }
+  return asFields(data['refusal']);
+}
+
+/** 读取 refusal.details.reason（如 clientCapabilityMissing / hostDisabled），缺省为空串。 */
+function readRefusalReason(refusal: RpcStreamFields | null): string {
+  if (refusal === null) {
+    return '';
+  }
+  const details = asFields(refusal['details']);
+  if (details === null) {
+    return '';
+  }
+  return readString(details, 'reason') ?? '';
 }

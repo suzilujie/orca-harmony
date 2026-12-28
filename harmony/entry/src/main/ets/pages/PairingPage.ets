@@ -89,7 +89,7 @@ export struct PairingPage {
     Column() {
       Column() {
         Row() {
-          BrandMark({ size: 44 })
+          BrandMark({ markSize: 44 })
         }
         .margin({ bottom: MobileSpacing.lg })
         Text('连接桌面端')

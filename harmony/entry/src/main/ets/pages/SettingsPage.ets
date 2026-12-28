@@ -61,7 +61,7 @@ export struct SettingsPage {
     Scroll() {
       Column() {
         Row() {
-          BrandMark({ size: 22 })
+          BrandMark({ markSize: 22 })
           Text('设置')
             .fontSize(MobileType.pageTitle)
             .fontWeight(FontWeight.Bold)

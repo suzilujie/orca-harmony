@@ -7,20 +7,20 @@ import { MobileColor } from '../common/ui/mobile-theme';
 
 @Component
 export struct BrandMark {
-  @Prop size: number = 22;
+  @Prop markSize: number = 22;
 
   build() {
     Row() {
       Text('★')
-        .fontSize(Math.round(this.size * 0.56))
+        .fontSize(Math.round(this.markSize * 0.56))
         .fontColor('#FFFFFF')
         .fontWeight(FontWeight.Bold)
         .textAlign(TextAlign.Center)
         .includeFontPadding(false)
     }
-    .width(this.size)
-    .height(this.size)
-    .borderRadius(this.size >= 36 ? 6 : 4)
+    .width(this.markSize)
+    .height(this.markSize)
+    .borderRadius(this.markSize >= 36 ? 6 : 4)
     .backgroundColor(MobileColor.brandRed)
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)

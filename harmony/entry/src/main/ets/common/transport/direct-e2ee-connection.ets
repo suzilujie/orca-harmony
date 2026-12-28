@@ -8,11 +8,13 @@ import {
   COMPRESSED_FRAMES_CLIENT_CAPABILITY,
   inflateCompressedFrame
 } from '../e2ee/e2ee-compressed-frame';
+import { agentSessionClientCapabilities } from '../agent/agent-session-capabilities';
 import { HarmonyWebSocket } from '../network/harmony-websocket';
 
 /**
  * 局域网直连 E2EE v2 连接：WebSocket 建连（connect）→ physical channel hello/ready/auth。
- * 认证时声明 transport.compressed-frames.v1，入站压缩帧在物理信道内同步解压；
+ * 认证时声明压缩帧与结构化会话能力：前者决定主机是否下发压缩帧，
+ * 后者决定主机是否放行 agentSession.* 请求（缺失时会被 clientCapabilityMissing 拒绝）；
  * 本类只负责连接与文本发送，RPC 请求匹配交给 DirectRpcClient；重连、relay、device-key 均不在本阶段。
  */
 
@@ -46,7 +48,7 @@ export class DirectE2eeConnection {
       primitives: HARMONY_PAIRED_E2EE_PRIMITIVES,
       hostPublicKeyB64: options.hostPublicKeyB64,
       transport: 'direct',
-      // 直连主机在 token 认证里读取 clientCapabilities，用来决定是否下发压缩帧。
+      // 直连主机在 token 认证里读取 clientCapabilities，用来决定压缩帧下发与是否放行结构化会话。
       v2TokenCapabilities: true
     });
     this.socket = new HarmonyWebSocket(options.endpoint, {
@@ -71,7 +73,7 @@ export class DirectE2eeConnection {
       handshake: this.handshake,
       socket: this.socket,
       credential: { kind: 'token', deviceToken: options.deviceToken },
-      clientCapabilities: [COMPRESSED_FRAMES_CLIENT_CAPABILITY],
+      clientCapabilities: [COMPRESSED_FRAMES_CLIENT_CAPABILITY].concat(agentSessionClientCapabilities()),
       decodeBinary: (raw: ArrayBuffer): Uint8Array | null => new Uint8Array(raw),
       inflateFrame: (frame: Uint8Array): PairedE2EEV2InflatedFrame | null => inflateCompressedFrame(frame),
       onAuthenticated: () => {

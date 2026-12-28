@@ -30,6 +30,7 @@ import diffModelsTest from './DiffModels.test';
 import workspaceModelsTest from './WorkspaceModels.test';
 import notificationFeedTest from './NotificationFeed.test';
 import agentSessionProtocolTest from './AgentSessionProtocol.test';
+import agentChatClientTest from './AgentChatClient.test';
 import automationAndFilesTest from './AutomationAndFiles.test';
 import reviewDraftTest from './ReviewDraft.test';
 
@@ -66,6 +67,7 @@ export default function testsuite() {
   workspaceModelsTest();
   notificationFeedTest();
   agentSessionProtocolTest();
+  agentChatClientTest();
   automationAndFilesTest();
   reviewDraftTest();
 }

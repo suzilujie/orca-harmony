@@ -10,7 +10,7 @@ import { encodeUtf8 } from '../e2ee/e2ee-codec';
 export interface MutationEnvelope {
   sessionId: string;
   clientOperationId: string;
-  expectedRuntimeFence: string | null;
+  expectedRuntimeFence: number | null;
   payloadFingerprint: string;
 }
 
@@ -43,16 +43,17 @@ export interface ChatRow {
   /** 审批/提问是否还等着用户回答 */
   pendingPrompt: boolean;
   turnId: string;
+  /** 回合 / 工具 / 思考的原始状态码（running、completed、interrupted 等），无状态为空串 */
+  state: string;
 }
 
 export type SubscribeEventKind = 'snapshot' | 'batch' | 'reset' | 'end' | 'error' | 'other';
 
 export interface SubscribeEvent {
   kind: SubscribeEventKind;
-  fence: string | null;
+  fence: number | null;
   rows: ChatRow[];
   removedIds: string[];
-  settledOperationIds: string[];
   message: string;
 }
 
@@ -60,8 +61,7 @@ export interface MutationResult {
   ok: boolean;
   refusalCode: string;
   refusalMessage: string;
-  settledOperationId: string;
-  fence: string | null;
+  fence: number | null;
 }
 
 interface FingerprintPayload {
@@ -141,7 +141,7 @@ export function payloadFingerprint(method: string, sessionId: string, fields: Ob
 }
 
 export function buildEnvelope(sessionId: string, method: string, fields: Object,
-  fence: string | null, uuidHex: string, nowMs: number): MutationEnvelope {
+  fence: number | null, uuidHex: string, nowMs: number): MutationEnvelope {
   const envelope: MutationEnvelope = {
     sessionId: sessionId,
     clientOperationId: createOperationId(uuidHex, nowMs),
@@ -178,6 +178,14 @@ function numberField(record: Record<string, Object | null> | null, key: string):
     return value;
   }
   return 0;
+}
+
+function nullableNumberField(record: Record<string, Object | null> | null, key: string): number | null {
+  if (record === null) {
+    return null;
+  }
+  const value = record[key];
+  return typeof value === 'number' && Number.isFinite(value as number) ? value as number : null;
 }
 
 function arrayField(record: Record<string, Object | null> | null, key: string): Object[] {
@@ -258,6 +266,53 @@ function parseOptions(raw: Object[]): PromptOptionRow[] {
   return options;
 }
 
+function toolStateLabel(state: string): string {
+  if (state === 'running') {
+    return '运行中';
+  }
+  if (state === 'completed') {
+    return '已完成';
+  }
+  if (state === 'failed') {
+    return '失败';
+  }
+  if (state === 'interrupted') {
+    return '已中断';
+  }
+  return state;
+}
+
+function turnStateLabel(state: string): string {
+  if (state === 'running') {
+    return '正在生成';
+  }
+  if (state === 'completed') {
+    return '已完成';
+  }
+  if (state === 'interrupted') {
+    return '回合已中断';
+  }
+  if (state === 'unverifiable') {
+    return '回合状态未知';
+  }
+  return state.length > 0 ? '回合 · ' + state : '回合';
+}
+
+function toolInputDetail(input: Record<string, Object | null> | null): string {
+  if (input === null) {
+    return '';
+  }
+  const keys: string[] = ['file_path', 'path', 'command', 'pattern', 'query', 'url'];
+  for (let i = 0; i < keys.length; i++) {
+    const value = input[keys[i]];
+    if (typeof value === 'string' && value.length > 0) {
+      const text = value as string;
+      return text.length > 160 ? text.slice(0, 157) + '...' : text;
+    }
+  }
+  return '';
+}
+
 /** 把一条协议条目投影成聊天行；未知类型折叠为 other，不参与交互 */
 export function projectItem(raw: Object): ChatRow | null {
   const item = recordOf(raw);
@@ -274,9 +329,17 @@ export function projectItem(raw: Object): ChatRow | null {
   const turnId = stringField(body, 'turnId');
   if (kind === 'message') {
     const role = stringField(body, 'role');
+    let rowKind: ChatRowKind = 'assistant';
+    if (role === 'user') {
+      rowKind = 'user';
+    } else if (role === 'reasoning') {
+      rowKind = 'reasoning';
+    } else if (role === 'system') {
+      rowKind = 'status';
+    }
     return {
       itemId: itemId,
-      kind: role === 'user' ? 'user' : 'assistant',
+      kind: rowKind,
       text: blocksText(arrayField(body, 'blocks')),
       revision: revision,
       resolved: false,
@@ -284,24 +347,31 @@ export function projectItem(raw: Object): ChatRow | null {
       selectedOptionId: '',
       options: [],
       pendingPrompt: false,
-      turnId: turnId
+      turnId: turnId,
+      state: role === 'reasoning' ? stringField(body, 'state') : ''
     };
   }
   if (kind === 'reasoning') {
     const blocks = arrayField(body, 'blocks');
     const summary = stringField(body, 'summary');
     const text = blocks.length > 0 ? blocksText(blocks) : summary;
-    return simpleRow(itemId, 'reasoning', text, revision);
+    return simpleRow(itemId, 'reasoning', text, revision, stringField(body, 'state'));
   }
-  if (kind === 'toolCall') {
+  if (kind === 'toolCall' || kind === 'tool-call') {
     const name = stringField(body, 'name');
     const tool = stringField(body, 'toolName');
-    const label = name.length > 0 ? name : tool;
-    const status = stringField(body, 'status');
+    const label = name.length > 0 ? name : (tool.length > 0 ? tool : 'tool');
+    const state = stringField(body, 'state');
+    const status = state.length > 0 ? state : stringField(body, 'status');
     const detail = stringField(body, 'summary');
-    const text = (label.length > 0 ? label : 'tool') + (status.length > 0 ? ' · ' + status : '') +
-      (detail.length > 0 ? '\n' + detail : '');
-    return simpleRow(itemId, 'tool', text, revision);
+    const inputDetail = toolInputDetail(recordOf(body['input']));
+    let text = label + (status.length > 0 ? ' · ' + toolStateLabel(status) : '');
+    if (detail.length > 0) {
+      text += '\n' + detail;
+    } else if (inputDetail.length > 0) {
+      text += '\n' + inputDetail;
+    }
+    return simpleRow(itemId, 'tool', text, revision, status);
   }
   if (kind === 'approval') {
     const resolution = recordOf(body['resolution']);
@@ -320,7 +390,8 @@ export function projectItem(raw: Object): ChatRow | null {
       selectedOptionId: stringField(resolution, 'selectedOptionId'),
       options: parseOptions(arrayField(body, 'options')),
       pendingPrompt: state === 'pending',
-      turnId: turnId
+      turnId: turnId,
+      state: state
     };
   }
   if (kind === 'question') {
@@ -336,21 +407,22 @@ export function projectItem(raw: Object): ChatRow | null {
       selectedOptionId: stringField(resolution, 'selectedOptionId'),
       options: parseOptions(arrayField(body, 'options')),
       pendingPrompt: state === 'pending',
-      turnId: turnId
+      turnId: turnId,
+      state: state
     };
   }
   if (kind === 'turn') {
     const state = stringField(body, 'state');
-    return simpleRow(itemId, 'turn', state.length > 0 ? '回合 · ' + state : '回合', revision);
+    return simpleRow(itemId, 'turn', turnStateLabel(state), revision, state);
   }
   if (kind === 'status') {
     const text = stringField(body, 'text');
-    return simpleRow(itemId, 'status', text, revision);
+    return simpleRow(itemId, 'status', text, revision, '');
   }
-  return simpleRow(itemId, 'other', kind, revision);
+  return simpleRow(itemId, 'other', kind, revision, '');
 }
 
-function simpleRow(itemId: string, kind: ChatRowKind, text: string, revision: number): ChatRow {
+function simpleRow(itemId: string, kind: ChatRowKind, text: string, revision: number, state: string): ChatRow {
   return {
     itemId: itemId,
     kind: kind,
@@ -361,7 +433,8 @@ function simpleRow(itemId: string, kind: ChatRowKind, text: string, revision: nu
     selectedOptionId: '',
     options: [],
     pendingPrompt: false,
-    turnId: ''
+    turnId: '',
+    state: state
   };
 }
 
@@ -389,7 +462,7 @@ function parseRows(raw: Object[]): ChatRow[] {
   return rows;
 }
 
-/** 解析订阅事件：快照给全量、批次给增量、重置要求整页替换、结束给收尾原因 */
+/** 解析订阅事件：快照给全量、批次给增量、重置要求整页替换、结束给收尾原因；fence 是主机递增的 number */
 export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
   const event = recordOf(raw);
   if (event === null) {
@@ -398,13 +471,11 @@ export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
       fence: null,
       rows: [],
       removedIds: [],
-      settledOperationIds: [],
       message: ''
     };
   }
   const kind = stringField(event, 'type');
-  const fence = stringField(event, 'fence');
-  const fenceValue = fence.length > 0 ? fence : null;
+  const fenceValue = nullableNumberField(event, 'fence');
   if (kind === 'snapshot') {
     const page = recordOf(event['page']);
     return {
@@ -412,7 +483,6 @@ export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
       fence: fenceValue,
       rows: parseRows(arrayField(page, 'items')),
       removedIds: [],
-      settledOperationIds: [],
       message: ''
     };
   }
@@ -423,7 +493,6 @@ export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
       fence: fenceValue,
       rows: parseRows(arrayField(page, 'items')),
       removedIds: [],
-      settledOperationIds: [],
       message: stringField(event, 'reason')
     };
   }
@@ -439,21 +508,11 @@ export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
         removed.push(id);
       }
     }
-    const settled: string[] = [];
-    const submissions = arrayField(batch, 'submissions');
-    for (let i = 0; i < submissions.length; i++) {
-      const submission = recordOf(submissions[i]);
-      const operationId = stringField(submission, 'clientOperationId');
-      if (operationId.length > 0) {
-        settled.push(operationId);
-      }
-    }
     return {
       kind: 'batch',
       fence: fenceValue,
       rows: parseRows(items),
       removedIds: removed,
-      settledOperationIds: settled,
       message: ''
     };
   }
@@ -463,7 +522,6 @@ export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
       fence: null,
       rows: [],
       removedIds: [],
-      settledOperationIds: [],
       message: stringField(event, 'reason')
     };
   }
@@ -474,7 +532,6 @@ export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
       fence: null,
       rows: [],
       removedIds: [],
-      settledOperationIds: [],
       message: stringField(error, 'message')
     };
   }
@@ -483,12 +540,11 @@ export function parseSubscribeEvent(raw: Object | null): SubscribeEvent {
     fence: fenceValue,
     rows: [],
     removedIds: [],
-    settledOperationIds: [],
     message: ''
   };
 }
 
-/** 解析变更返回：成功带 value，失败带 refusal */
+/** 解析变更返回：成功为 { ok, replayed, fence, cursor, value }，失败带 refusal；fence 在顶层且是 number */
 export function parseMutationResult(raw: Object | null): MutationResult {
   const result = recordOf(raw);
   if (result === null) {
@@ -496,23 +552,18 @@ export function parseMutationResult(raw: Object | null): MutationResult {
       ok: false,
       refusalCode: 'empty',
       refusalMessage: '主机没有返回结果',
-      settledOperationId: '',
       fence: null
     };
   }
   const ok = result['ok'] === true;
   const refusal = recordOf(result['refusal']);
-  const value = recordOf(result['value']);
-  const settledOperationId = stringField(value, 'clientOperationId');
-  const fence = stringField(value, 'fence');
   const code = stringField(refusal, 'code');
   const message = stringField(refusal, 'message');
   return {
     ok: ok,
     refusalCode: code,
     refusalMessage: message.length > 0 ? message : (ok ? '' : '主机拒绝了这次操作（' + code + '）'),
-    settledOperationId: settledOperationId,
-    fence: fence.length > 0 ? fence : null
+    fence: ok ? nullableNumberField(result, 'fence') : null
   };
 }
 
@@ -540,7 +591,7 @@ export function mergeRows(existing: ChatRow[], upserts: ChatRow[], removedIds: s
   return rows;
 }
 
-/** 只显示文本行：把空文本的 typing/状态类条目过滤掉 */
+/** 展示过滤：隐藏空状态、空思考与已完成/运行中的回合；只保留中断与未确认回合行 */
 export function visibleRows(rows: ChatRow[]): ChatRow[] {
   const visible: ChatRow[] = [];
   for (let i = 0; i < rows.length; i++) {
@@ -548,7 +599,26 @@ export function visibleRows(rows: ChatRow[]): ChatRow[] {
     if (row.kind === 'status' && row.text.length === 0) {
       continue;
     }
+    if (row.kind === 'reasoning' && row.text.length === 0 && row.state !== 'running') {
+      continue;
+    }
+    if (row.kind === 'turn') {
+      if (row.state === 'interrupted' || row.state === 'unverifiable') {
+        visible.push(row);
+      }
+      continue;
+    }
     visible.push(row);
   }
   return visible;
+}
+
+/** 最近一个回合条目的状态（running/completed/interrupted/unverifiable），没有回合时为空串 */
+export function latestTurnState(rows: ChatRow[]): string {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i].kind === 'turn') {
+      return rows[i].state;
+    }
+  }
+  return '';
 }

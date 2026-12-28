@@ -3,6 +3,7 @@ import {
   canonicalJson,
   ChatRow,
   createOperationId,
+  latestTurnState,
   mergeRows,
   parseChatTabs,
   parseMutationResult,
@@ -12,6 +13,13 @@ import {
   sha256Hex,
   visibleRows
 } from '../../../main/ets/common/agent/agent-session-protocol';
+import {
+  AGENT_SESSION_PENDING_SEND_RESULT_CAPABILITY,
+  AGENT_SESSION_TURN_ITEM_CAPABILITY,
+  STRUCTURED_AGENT_SESSION_CAPABILITY,
+  agentSessionClientCapabilities
+} from '../../../main/ets/common/agent/agent-session-capabilities';
+import { describeAgentSessionError } from '../../../main/ets/common/agent/agent-session-error-text';
 
 interface SendBodyFixture {
   kind: string;
@@ -61,8 +69,28 @@ interface TabsResultFixture {
 
 interface ItemBodyFixture {
   kind: string;
+  role?: string;
+  blocks?: BlockFixture[];
+  state?: string;
+  text?: string;
+}
+
+interface MessageStateBodyFixture {
+  kind: string;
   role: string;
   blocks: BlockFixture[];
+  state: string;
+}
+
+interface ToolInputFixture {
+  file_path: string;
+}
+
+interface ToolCallBodyFixture {
+  kind: string;
+  name: string;
+  state: string;
+  input: ToolInputFixture;
 }
 
 interface ItemFixture {
@@ -98,37 +126,34 @@ interface PageFixture {
 interface SnapshotFixture {
   type: string;
   sessionId: string;
-  fence: string;
+  fence: number;
   page: PageFixture;
-}
-
-interface SubmissionsFixture {
-  clientOperationId: string;
 }
 
 interface BatchBodyFixture {
   cursor: string;
   items: Object[];
   removedItemIds: string[];
-  submissions: SubmissionsFixture[];
 }
 
 interface BatchEventFixture {
   type: string;
-  fence: string;
+  fence?: number;
   batch: BatchBodyFixture;
-  page: PageFixture;
 }
 
 interface MutationResultFixture {
   ok: boolean;
-  value: Object | null;
-  refusal: Object | null;
+  replayed?: boolean;
+  fence?: number;
+  cursor?: string;
+  value?: Object | null;
+  refusal?: RefusalFixture | null;
 }
 
-interface ValueFixture {
-  clientOperationId: string;
-  fence: string;
+interface SendValueFixture {
+  clientMessageId: string;
+  submission: string;
 }
 
 interface RefusalFixture {
@@ -223,25 +248,23 @@ export default function agentSessionProtocolTest() {
       const body: ItemBodyFixture = { kind: 'message', role: 'assistant', blocks: [block] };
       const first: ItemFixture = { itemId: 'i1', revision: 1, body: body };
       const page: PageFixture = { items: [first] };
-      const snapshot: SnapshotFixture = { type: 'snapshot', sessionId: 's1', fence: 'f1', page: page };
+      const snapshot: SnapshotFixture = { type: 'snapshot', sessionId: 's1', fence: 3, page: page };
       const snap = parseSubscribeEvent(snapshot);
       expect(snap.kind).assertEqual('snapshot');
-      expect(snap.fence).assertEqual('f1');
+      expect(snap.fence).assertEqual(3);
       expect(snap.rows.length).assertEqual(1);
 
-      const submission: SubmissionsFixture = { clientOperationId: 'op1' };
       const batchBody: BatchBodyFixture = {
         cursor: 'c2',
         items: [first],
-        removedItemIds: [],
-        submissions: [submission]
+        removedItemIds: []
       };
-      const emptyPage: PageFixture = { items: [] };
-      const batchEvent: BatchEventFixture = { type: 'batch', fence: 'f2', batch: batchBody, page: emptyPage };
+      const batchEvent: BatchEventFixture = { type: 'batch', fence: 4, batch: batchBody };
       const batch = parseSubscribeEvent(batchEvent);
       expect(batch.kind).assertEqual('batch');
-      expect(batch.fence).assertEqual('f2');
-      expect(batch.settledOperationIds[0]).assertEqual('op1');
+      expect(batch.fence).assertEqual(4);
+      const batchWithoutFence: BatchEventFixture = { type: 'batch', batch: batchBody };
+      expect(parseSubscribeEvent(batchWithoutFence).fence === null).assertTrue();
       const merged = mergeRows(snap.rows, batch.rows, batch.removedIds);
       expect(merged.length).assertEqual(1);
       const updated: ItemFixture = { itemId: 'i1', revision: 2, body: body };
@@ -256,26 +279,91 @@ export default function agentSessionProtocolTest() {
       }
     });
 
-    it('mutation_result_reads_refusal_and_value', 0, () => {
-      const okValue: ValueFixture = { clientOperationId: 'op1', fence: 'f9' };
-      const okResult: MutationResultFixture = { ok: true, value: okValue, refusal: null };
+    it('mutation_result_reads_refusal_and_top_level_fence', 0, () => {
+      const okValue: SendValueFixture = { clientMessageId: 'm1', submission: 'pending' };
+      const okResult: MutationResultFixture = {
+        ok: true,
+        replayed: false,
+        fence: 9,
+        cursor: 'c1',
+        value: okValue
+      };
       const ok = parseMutationResult(okResult);
       expect(ok.ok).assertTrue();
-      expect(ok.settledOperationId).assertEqual('op1');
-      expect(ok.fence).assertEqual('f9');
+      expect(ok.fence).assertEqual(9);
+      expect(ok.refusalMessage).assertEqual('');
       const refusal: RefusalFixture = { code: 'stale_fence', message: '栅栏过期' };
-      const badResult: MutationResultFixture = { ok: false, value: null, refusal: refusal };
+      const badResult: MutationResultFixture = { ok: false, refusal: refusal };
       const bad = parseMutationResult(badResult);
       expect(bad.ok).assertFalse();
       expect(bad.refusalCode).assertEqual('stale_fence');
       expect(bad.refusalMessage).assertEqual('栅栏过期');
+      expect(bad.fence === null).assertTrue();
       const empty = parseMutationResult(null);
       expect(empty.ok).assertFalse();
       expect(empty.refusalCode).assertEqual('empty');
     });
 
+    it('projects_reasoning_tool_and_filters_turn_rows', 0, () => {
+      const reasoningBlock: BlockFixture = { type: 'text', text: '先想一想' };
+      const reasoningBody: MessageStateBodyFixture = {
+        kind: 'message',
+        role: 'reasoning',
+        blocks: [reasoningBlock],
+        state: 'completed'
+      };
+      const reasoningItem: ItemFixture = { itemId: 'r1', revision: 2, body: reasoningBody };
+      const reasoning = projectItem(reasoningItem);
+      expect(reasoning !== null).assertTrue();
+      if (reasoning !== null) {
+        expect(reasoning.kind).assertEqual('reasoning');
+        expect(reasoning.state).assertEqual('completed');
+        expect(reasoning.text).assertEqual('先想一想');
+      }
+
+      const input: ToolInputFixture = { file_path: 'README.md' };
+      const toolBody: ToolCallBodyFixture = {
+        kind: 'tool-call',
+        name: 'read',
+        state: 'completed',
+        input: input
+      };
+      const toolItem: ItemFixture = { itemId: 't1', revision: 2, body: toolBody };
+      const toolRow = projectItem(toolItem);
+      expect(toolRow !== null).assertTrue();
+      if (toolRow !== null) {
+        expect(toolRow.kind).assertEqual('tool');
+        expect(toolRow.state).assertEqual('completed');
+        expect(toolRow.text).assertEqual('read · 已完成\nREADME.md');
+      }
+
+      const doneBody: ItemBodyFixture = { kind: 'turn', state: 'completed' };
+      const runningBody: ItemBodyFixture = { kind: 'turn', state: 'running' };
+      const interruptedBody: ItemBodyFixture = { kind: 'turn', state: 'interrupted' };
+      const doneItem: ItemFixture = { itemId: 'u1', revision: 4, body: doneBody };
+      const runningItem: ItemFixture = { itemId: 'u2', revision: 4, body: runningBody };
+      const interruptedItem: ItemFixture = { itemId: 'u3', revision: 4, body: interruptedBody };
+      const doneRow = projectItem(doneItem);
+      const runningRow = projectItem(runningItem);
+      const interruptedRow = projectItem(interruptedItem);
+      expect(doneRow !== null && runningRow !== null && interruptedRow !== null).assertTrue();
+      if (doneRow !== null && runningRow !== null && interruptedRow !== null) {
+        expect(doneRow.text).assertEqual('已完成');
+        expect(interruptedRow.text).assertEqual('回合已中断');
+        const rows: ChatRow[] = [doneRow, interruptedRow];
+        const visible = visibleRows(rows);
+        expect(visible.length).assertEqual(1);
+        expect(visible[0].kind).assertEqual('turn');
+        expect(visible[0].state).assertEqual('interrupted');
+        expect(latestTurnState(rows)).assertEqual('interrupted');
+        const runningRows: ChatRow[] = [doneRow, runningRow];
+        expect(latestTurnState(runningRows)).assertEqual('running');
+        expect(visibleRows(runningRows).length).assertEqual(0);
+      }
+    });
+
     it('hides_empty_status_rows', 0, () => {
-      const body: ItemBodyFixture = { kind: 'status', role: '', blocks: [] };
+      const body: ItemBodyFixture = { kind: 'status', text: '' };
       const item: ItemFixture = { itemId: 'i9', revision: 1, body: body };
       const row = projectItem(item);
       expect(row !== null).assertTrue();
@@ -283,6 +371,32 @@ export default function agentSessionProtocolTest() {
         const rows: ChatRow[] = [row];
         expect(visibleRows(rows).length).assertEqual(0);
       }
+    });
+
+    it('declares_structured_session_capabilities', 0, () => {
+      expect(STRUCTURED_AGENT_SESSION_CAPABILITY).assertEqual('agent-session.structured.v1');
+      expect(AGENT_SESSION_TURN_ITEM_CAPABILITY).assertEqual('agent-session.turn-item.v1');
+      expect(AGENT_SESSION_PENDING_SEND_RESULT_CAPABILITY).assertEqual('agent-session.pending-send-result.v1');
+      const capabilities = agentSessionClientCapabilities();
+      expect(capabilities.length).assertEqual(3);
+      expect(capabilities.indexOf(STRUCTURED_AGENT_SESSION_CAPABILITY) >= 0).assertTrue();
+      expect(capabilities.indexOf(AGENT_SESSION_TURN_ITEM_CAPABILITY) >= 0).assertTrue();
+      expect(capabilities.indexOf(AGENT_SESSION_PENDING_SEND_RESULT_CAPABILITY) >= 0).assertTrue();
+    });
+
+    it('describes_structured_session_errors_by_refusal_reason', 0, () => {
+      const raw = '会话订阅出错：runtime_error: structured_agent_session_unsupported';
+      expect(describeAgentSessionError(raw, 'structured_agent_session_unsupported', 'clientCapabilityMissing'))
+        .assertEqual('手机端缺少主机要求的结构化会话能力，请更新应用后重试');
+      expect(describeAgentSessionError(raw, 'structured_agent_session_unsupported', 'hostDisabled'))
+        .assertEqual('电脑端未启用结构化会话，无法打开这个会话');
+      expect(describeAgentSessionError(raw, 'structured_agent_session_unsupported', 'hostUnsupported'))
+        .assertEqual('电脑端不支持这个智能体的结构化会话，请更新桌面端');
+      expect(describeAgentSessionError(raw, 'structured_agent_session_unsupported', ''))
+        .assertEqual('这个会话暂时无法在手机端打开结构化对话，请到电脑上查看');
+      expect(describeAgentSessionError(raw, '', ''))
+        .assertEqual('这个会话暂时无法在手机端打开结构化对话，请到电脑上查看');
+      expect(describeAgentSessionError('socket closed', '', '')).assertEqual('socket closed');
     });
   });
 }

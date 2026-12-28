@@ -145,7 +145,7 @@ export struct WorkspacesPage {
   build() {
     Column() {
       Row() {
-        BrandMark({ size: 22 })
+        BrandMark({ markSize: 22 })
         Text('工作区')
           .fontSize(MobileType.pageTitle)
           .fontWeight(FontWeight.Bold)

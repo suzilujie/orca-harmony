@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { DirectRpcClient, DirectRpcSubscription } from '../../../main/ets/common/rpc/direct-rpc-client';
-import { DirectRpcStreamCallbacks } from '../../../main/ets/common/rpc/direct-rpc-streams';
+import { DirectRpcStreamCallbacks, DirectRpcStreamError } from '../../../main/ets/common/rpc/direct-rpc-streams';
 import {
   TERMINAL_OPCODE_OUTPUT,
   encodeTerminalStreamFrame,
@@ -154,6 +154,50 @@ export default function directRpcStreamTest() {
       expect(errors[5].message).assertEqual('RPC client disposed');
       expect(sent.length).assertEqual(sentBeforeDispose + 1);
       expect(events.length).assertEqual(0);
+    });
+
+    it('exposes_refusal_details_from_error_frames', 0, () => {
+      const sent: string[] = [];
+      const errors: Error[] = [];
+      const rpc = new DirectRpcClient({
+        sendText: (plaintext: string): boolean => {
+          sent.push(plaintext);
+          return true;
+        },
+        deviceToken: 'tok',
+        requestTimeoutMs: 5000
+      });
+      const callbacks: DirectRpcStreamCallbacks = {
+        onEvent: (event: Object): void => {},
+        onError: (error: Error): void => {
+          errors.push(error);
+        },
+        onClosed: (): void => {}
+      };
+      const subscribeParams: SubscribeParams = { terminal: 'agent-1' };
+      rpc.subscribe('agentSession.subscribe', subscribeParams, callbacks);
+      rpc.handleText(
+        '{"id":"harmony-1","ok":false,"error":{"code":"runtime_error",' +
+        '"message":"structured_agent_session_unsupported",' +
+        '"data":{"refusal":{"code":"structured_agent_session_unsupported",' +
+        '"details":{"reason":"clientCapabilityMissing"}}}}}'
+      );
+      expect(errors.length).assertEqual(1);
+      const refusal = errors[0] as DirectRpcStreamError;
+      expect(refusal instanceof DirectRpcStreamError).assertTrue();
+      expect(refusal.message).assertEqual('runtime_error: structured_agent_session_unsupported');
+      expect(refusal.code).assertEqual('runtime_error');
+      expect(refusal.refusalCode).assertEqual('structured_agent_session_unsupported');
+      expect(refusal.refusalReason).assertEqual('clientCapabilityMissing');
+
+      rpc.subscribe('agentSession.subscribe', subscribeParams, callbacks);
+      rpc.handleText('{"id":"harmony-2","ok":false,"error":{"code":"forbidden","message":"no"}}');
+      expect(errors.length).assertEqual(2);
+      const plain = errors[1] as DirectRpcStreamError;
+      expect(plain.message).assertEqual('forbidden: no');
+      expect(plain.refusalCode).assertEqual('');
+      expect(plain.refusalReason).assertEqual('');
+      rpc.dispose();
     });
 
     it('keeps_streams_and_unary_requests_on_separate_ids', 0, async () => {

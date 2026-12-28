@@ -61,16 +61,19 @@ export class DirectRpcClient {
     this.options = options;
   }
 
-  request(method: string, params?: Object | null): Promise<Object | null> {
+  /** requestTimeoutMs 只覆盖这一次调用（例如发送等待交接需要更长超时），缺省用连接默认值 */
+  request(method: string, params?: Object | null, requestTimeoutMs?: number): Promise<Object | null> {
     if (this.disposed) {
       return Promise.reject(new Error('RPC client disposed'));
     }
     this.nextId += 1;
     const id = 'harmony-' + this.nextId;
     return new Promise<Object | null>((resolve, reject) => {
-      const timeoutMs = this.options.requestTimeoutMs !== undefined
-        ? this.options.requestTimeoutMs
-        : DEFAULT_REQUEST_TIMEOUT_MS;
+      const timeoutMs = requestTimeoutMs !== undefined
+        ? requestTimeoutMs
+        : (this.options.requestTimeoutMs !== undefined
+          ? this.options.requestTimeoutMs
+          : DEFAULT_REQUEST_TIMEOUT_MS);
       const timer = setTimeout(() => {
         this.removePending(id);
         reject(new Error('RPC request timeout: ' + method));

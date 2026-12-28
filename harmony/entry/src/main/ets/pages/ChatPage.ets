@@ -8,6 +8,7 @@ import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { SessionController } from '../common/session/session-controller';
 import { AgentChatClient } from '../common/agent/agent-chat-client';
 import { ChatRow, PromptOptionRow, visibleRows } from '../common/agent/agent-session-protocol';
+import { describeAgentSessionError } from '../common/agent/agent-session-error-text';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 import { SpeechInput } from '../common/speech/speech-input';
@@ -25,7 +26,9 @@ export struct ChatPage {
   @State private errorText: string = '';
   @State private statusText: string = '正在打开会话…';
   @State private busy: boolean = false;
+  @State private turnRunning: boolean = false;
   @State private streamOpen: boolean = false;
+  @State private expandedReasoning: string[] = [];
   @State private listening: boolean = false;
   @State private speechBaseDraft: string = '';
   private client: AgentChatClient | null = null;
@@ -48,7 +51,7 @@ export struct ChatPage {
       this.statusText = '正在整理语音文字…';
       return;
     }
-    if (this.busy) {
+    if (this.busy || this.turnRunning) {
       return;
     }
     const context = getContext(this) as common.UIAbilityContext;
@@ -96,6 +99,8 @@ export struct ChatPage {
     this.errorText = '';
     this.statusText = '正在打开会话…';
     this.busy = false;
+    this.turnRunning = false;
+    this.expandedReasoning = [];
     this.streamOpen = false;
     this.openClient();
   }
@@ -115,18 +120,19 @@ export struct ChatPage {
         }
         this.rows = active.rows().slice();
         this.busy = active.isSending();
+        this.turnRunning = active.isWorking();
         this.streamOpen = true;
         this.statusText = '';
       },
-      onError: (message: string): void => {
+      onError: (message: string, refusalCode: string, refusalReason: string): void => {
         this.streamOpen = false;
+        this.turnRunning = false;
         this.statusText = '';
-        this.errorText = message.indexOf('structured_agent_session_unsupported') >= 0
-          ? '这个会话的智能体不支持手机端结构化对话，请到电脑上查看'
-          : message;
+        this.errorText = describeAgentSessionError(message, refusalCode, refusalReason);
       },
       onClosed: (): void => {
         this.streamOpen = false;
+        this.turnRunning = false;
         this.statusText = '会话流已结束';
       }
     });
@@ -143,32 +149,55 @@ export struct ChatPage {
     }
   }
 
-  private canContinue(): boolean {
-    const rows = this.rows;
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      if (row.kind === 'turn' && row.text.indexOf('interrupt') >= 0) {
-        return true;
-      }
+  /** 页头连接态：订阅打开或传输在线都算已连接，避免订阅被拒时误报「未连接」 */
+  private connectedLabel(): string {
+    if (this.streamOpen) {
+      return '已连接';
     }
-    return false;
+    const controller = this.controller;
+    return controller !== null && controller.state() === 'connected' ? '已连接' : '未连接';
+  }
+
+  private canContinue(): boolean {
+    return this.lastInterruptedTurnId().length > 0;
   }
 
   private lastInterruptedTurnId(): string {
     const rows = this.rows;
     for (let i = rows.length - 1; i >= 0; i--) {
       const row = rows[i];
-      if (row.kind === 'turn' && row.text.indexOf('interrupt') >= 0) {
+      if (row.kind === 'turn' && row.state === 'interrupted') {
         return row.itemId;
       }
     }
     return '';
   }
 
+  private isReasoningExpanded(itemId: string): boolean {
+    return this.expandedReasoning.indexOf(itemId) >= 0;
+  }
+
+  private toggleReasoning(itemId: string): void {
+    const next: string[] = [];
+    let removed = false;
+    for (let i = 0; i < this.expandedReasoning.length; i++) {
+      const id = this.expandedReasoning[i];
+      if (id === itemId) {
+        removed = true;
+      } else {
+        next.push(id);
+      }
+    }
+    if (!removed) {
+      next.push(itemId);
+    }
+    this.expandedReasoning = next;
+  }
+
   private sendMessage(): void {
     const text = this.draft.trim();
     const client = this.client;
-    if (text.length === 0 || client === null) {
+    if (text.length === 0 || client === null || this.busy || this.turnRunning) {
       return;
     }
     this.draft = '';
@@ -176,6 +205,7 @@ export struct ChatPage {
     this.busy = true;
     client.send(text).then((message: string): void => {
       this.busy = client.isSending();
+      this.turnRunning = client.isWorking();
       if (message.length > 0) {
         this.errorText = message;
       }
@@ -184,11 +214,12 @@ export struct ChatPage {
 
   private stopTurn(): void {
     const client = this.client;
-    if (client === null) {
+    if (client === null || !this.turnRunning) {
       return;
     }
     this.errorText = '';
     client.cancelTurn().then((message: string): void => {
+      this.turnRunning = client.isWorking();
       if (message.length > 0) {
         this.errorText = message;
       }
@@ -315,15 +346,23 @@ export struct ChatPage {
         .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
     } else if (row.kind === 'reasoning') {
       Column() {
-        Text('思考')
-          .fontSize(MobileType.meta)
-          .fontColor(MobileColor.textMuted)
-          .width('100%')
-        Text(row.text)
-          .fontSize(MobileType.meta)
-          .fontColor(MobileColor.textSecondary)
-          .width('100%')
-          .margin({ top: MobileSpacing.xxs })
+        Row() {
+          Text(row.state === 'running' ? '思考中' : '思考过程')
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textMuted)
+          Blank()
+          Text(this.isReasoningExpanded(row.itemId) ? '收起' : '展开')
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textSecondary)
+        }
+        .width('100%')
+        if (this.isReasoningExpanded(row.itemId)) {
+          Text(row.text)
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textSecondary)
+            .width('100%')
+            .margin({ top: MobileSpacing.xxs })
+        }
       }
       .width('100%')
       .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
@@ -332,6 +371,9 @@ export struct ChatPage {
       .borderRadius(MobileRadii.surface)
       .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
       .alignItems(HorizontalAlign.Start)
+      .onClick((): void => {
+        this.toggleReasoning(row.itemId);
+      })
     } else if (row.kind === 'tool') {
       Text(row.text)
         .fontFamily('monospace')
@@ -355,7 +397,7 @@ export struct ChatPage {
           .fontSize(MobileType.meta)
           .fontColor(MobileColor.textMuted)
         Blank()
-        if (row.text.indexOf('interrupt') >= 0) {
+        if (row.state === 'interrupted') {
           Text('继续')
             .fontSize(MobileType.meta)
             .fontColor(MobileColor.accentBlue)
@@ -396,7 +438,7 @@ export struct ChatPage {
             .fontColor(MobileColor.textPrimary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text((this.agent.length > 0 ? this.agent + ' · ' : '') + (this.streamOpen ? '已连接' : '未连接'))
+          Text((this.agent.length > 0 ? this.agent + ' · ' : '') + this.connectedLabel())
             .fontSize(MobileType.meta)
             .fontColor(MobileColor.textSecondary)
             .maxLines(1)
@@ -405,7 +447,7 @@ export struct ChatPage {
         .alignItems(HorizontalAlign.Start)
         .margin({ left: this.embedded ? 0 : MobileSpacing.xs })
         .layoutWeight(1)
-        if (this.streamOpen) {
+        if (this.streamOpen && this.turnRunning) {
           Text('停止')
             .fontSize(MobileType.rowSubtitle)
             .fontColor(MobileColor.statusRed)
@@ -471,16 +513,16 @@ export struct ChatPage {
             .onClick((): void => {
               this.toggleVoice();
             })
-          Text(this.busy ? '发送中' : '发送')
+          Text(this.busy ? '发送中' : (this.turnRunning ? '生成中' : '发送'))
             .fontSize(MobileType.rowSubtitle)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.busy ? MobileColor.textMuted : MobileColor.onAccent)
+            .fontColor(this.busy || this.turnRunning ? MobileColor.textMuted : MobileColor.onAccent)
             .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-            .backgroundColor(this.busy ? MobileColor.bgRaised : MobileColor.accentBlue)
+            .backgroundColor(this.busy || this.turnRunning ? MobileColor.bgRaised : MobileColor.accentBlue)
             .borderRadius(MobileRadii.control)
             .margin({ left: MobileSpacing.sm })
             .onClick((): void => {
-              if (!this.busy) {
+              if (!this.busy && !this.turnRunning) {
                 this.sendMessage();
               }
             })

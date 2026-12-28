@@ -111,7 +111,7 @@ export struct TasksPage {
   build() {
     Column() {
       Row() {
-        BrandMark({ size: 22 })
+        BrandMark({ markSize: 22 })
         Column() {
           Text('任务板')
             .fontSize(MobileType.pageTitle)
