@@ -11,7 +11,7 @@ import { PairedHost, PairingStore } from '../common/store/pairing-store';
 import { PreferencesBackend } from '../common/store/preferences-backend';
 import { LocalNotifier } from '../common/notify/local-notifier';
 import { NotificationFeed } from '../common/notify/notification-feed';
-import { TechTheme } from '../common/ui/tech-theme';
+import { MobileColor } from '../common/ui/mobile-theme';
 import { BottomNav } from '../components/BottomNav';
 import { PairingPage } from './PairingPage';
 import { WorkspacesPage } from './WorkspacesPage';
@@ -279,6 +279,6 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(TechTheme.bg)
+    .backgroundColor(MobileColor.groupedPage)
   }
 }

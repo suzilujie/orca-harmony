@@ -1,6 +1,7 @@
 /**
  * 终端页（terminal page）：经会话控制器订阅指定终端流，把事件喂给视图模型与输出流控，
- * 并用深色窗口卡里的 TerminalView 渲染；输入经 terminal.send 发回主机。断线重连后由订阅管理器自动重新订阅。
+ * 并用深色终端画布里的 TerminalView 渲染；输入经 terminal.send 发回主机。断线重连后由订阅管理器自动重新订阅。
+ * 页头对齐官方移动端导航栏样式，终端画布保持固定深色。
  */
 
 import { SessionController } from '../common/session/session-controller';
@@ -10,8 +11,11 @@ import { TerminalSendClient } from '../common/terminal/terminal-send-client';
 import { TerminalStreamBinding } from '../common/terminal/terminal-binding';
 import { TerminalViewModel } from '../common/terminal/terminal-view-model';
 import { TerminalSubscriptionCallbacks } from '../common/terminal/terminal-subscription-manager';
-import { TechTheme } from '../common/ui/tech-theme';
+import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { TerminalView } from '../components/TerminalView';
+
+/** 终端画布固定深色底，画布内文字不随系统深浅色切换，故取固定浅灰 */
+const TERMINAL_CANVAS_MUTED_TEXT = '#94a3b8';
 
 class TerminalPageCallbacks implements TerminalSubscriptionCallbacks {
   private readonly page: TerminalPage;
@@ -129,30 +133,17 @@ export struct TerminalPage {
     return 'SUBSCRIBING';
   }
 
-  private pillColor(): string {
+  private pillColor(): Resource {
     if (this.status === '终端流已结束') {
-      return TechTheme.warnText;
+      return MobileColor.statusAmberText;
     }
     if (this.status.indexOf('断开') >= 0 || this.status.indexOf('错误') >= 0) {
-      return TechTheme.dangerText;
+      return MobileColor.statusRed;
     }
     if (this.ready) {
-      return TechTheme.okText;
+      return MobileColor.statusGreen;
     }
-    return TechTheme.accent;
-  }
-
-  private pillBg(): string {
-    if (this.status === '终端流已结束') {
-      return TechTheme.warnSoft;
-    }
-    if (this.status.indexOf('断开') >= 0 || this.status.indexOf('错误') >= 0) {
-      return TechTheme.dangerSoft;
-    }
-    if (this.ready) {
-      return TechTheme.okSoft;
-    }
-    return TechTheme.accentSoft;
+    return MobileColor.accentBlue;
   }
 
   build() {
@@ -160,42 +151,37 @@ export struct TerminalPage {
       Row() {
         Text('‹')
           .fontSize(26)
-          .fontColor(TechTheme.accent)
+          .fontColor(MobileColor.accentBlue)
           .width(36)
           .height(36)
           .textAlign(TextAlign.Center)
-          .backgroundColor(TechTheme.surface)
-          .borderRadius(18)
-          .border({ width: 1, color: TechTheme.border })
           .onClick((): void => {
             this.onBack();
           })
         Column() {
           Text('终端')
-            .fontSize(17)
+            .fontSize(MobileType.detailTitle)
             .fontWeight(FontWeight.Bold)
-            .fontColor(TechTheme.text)
+            .fontColor(MobileColor.textPrimary)
           Text(this.terminalHandle + ' · ' + this.status)
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.muted)
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textSecondary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
         .alignItems(HorizontalAlign.Start)
-        .margin({ left: 10 })
+        .margin({ left: MobileSpacing.xs })
         .layoutWeight(1)
         Text(this.pillLabel())
-          .fontSize(10)
-          .fontFamily('monospace')
+          .fontSize(MobileType.meta)
           .fontColor(this.pillColor())
-          .padding({ left: 8, right: 8, top: 5, bottom: 5 })
-          .borderRadius(999)
-          .backgroundColor(this.pillBg())
-          .margin({ left: 6 })
+          .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+          .backgroundColor(MobileColor.bgRaised)
+          .borderRadius(MobileRadii.pill)
+          .margin({ left: MobileSpacing.sm })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 10, bottom: 8 })
+      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
 
       Column() {
         Column() {
@@ -203,27 +189,25 @@ export struct TerminalPage {
             TerminalView({ viewModel: this.viewModel, sendClient: this.sendClient })
           } else {
             Text(this.status)
-              .fontSize(12)
-              .fontFamily('monospace')
-              .fontColor(TechTheme.inkMuted)
+              .fontSize(MobileType.footnote)
+              .fontColor(TERMINAL_CANVAS_MUTED_TEXT)
           }
         }
         .width('100%')
         .height('100%')
         .justifyContent(this.ready ? FlexAlign.Start : FlexAlign.Center)
-        .borderRadius(18)
+        .borderRadius(MobileRadii.surface)
         .clip(true)
-        .backgroundColor(TechTheme.ink)
-        .border({ width: 1, color: TechTheme.inkLine })
-        .shadow({ radius: 22, color: TechTheme.shadowInk, offsetX: 0, offsetY: 10 })
+        .backgroundColor(MobileColor.terminalBg)
+        .border({ width: 1, color: MobileColor.borderSubtle })
       }
       .width('100%')
       .layoutWeight(1)
-      .padding({ left: 16, right: 16, bottom: 14 })
+      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md, bottom: MobileSpacing.md })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(TechTheme.bg)
+    .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)
   }
 }

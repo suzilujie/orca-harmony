@@ -1,10 +1,11 @@
 /**
  * 终端列表页（terminals page）：按工作区筛选 terminal.list（未指定时列出全部），点某条终端进入实时终端页。
+ * 视觉对齐官方移动端分组列表：分组底色 + 单张圆角 16 卡片内多行分隔。
  */
 
 import { SessionController } from '../common/session/session-controller';
 import { TerminalListRequest } from '../common/session/rpc-params';
-import { TechTheme } from '../common/ui/tech-theme';
+import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { parseTerminalList, TerminalRow } from '../common/workspace/workspace-models';
 
 @Component
@@ -54,114 +55,108 @@ export struct TerminalsPage {
       Row() {
         Text('‹')
           .fontSize(26)
-          .fontColor(TechTheme.accent)
+          .fontColor(MobileColor.accentBlue)
           .width(36)
           .height(36)
           .textAlign(TextAlign.Center)
-          .backgroundColor(TechTheme.surface)
-          .borderRadius(18)
-          .border({ width: 1, color: TechTheme.border })
           .onClick((): void => {
             this.onBack();
           })
         Column() {
           Text('终端')
-            .fontSize(17)
+            .fontSize(MobileType.detailTitle)
             .fontWeight(FontWeight.Bold)
-            .fontColor(TechTheme.text)
+            .fontColor(MobileColor.textPrimary)
           Text(this.subtitle())
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.muted)
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textSecondary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
         .alignItems(HorizontalAlign.Start)
-        .margin({ left: 10 })
+        .margin({ left: MobileSpacing.xs })
         .layoutWeight(1)
         Text('刷新')
-          .fontSize(12)
-          .fontColor(TechTheme.text)
-          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-          .backgroundColor(TechTheme.surface)
-          .borderRadius(14)
-          .border({ width: 1, color: TechTheme.border })
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.accentBlue)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
           .onClick((): void => {
             this.refresh();
           })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 10, bottom: 8 })
+      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
 
       if (this.message.length > 0) {
         Text(this.message)
-          .fontSize(12)
-          .fontColor(TechTheme.warnText)
+          .fontSize(MobileType.footnote)
+          .fontColor(MobileColor.statusAmberText)
           .width('100%')
-          .padding({ left: 16, right: 16, bottom: 8 })
+          .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.sm })
       }
 
-      List() {
-        ForEach(this.terminals, (row: TerminalRow) => {
+      if (this.terminals.length > 0) {
+        List() {
           ListItem() {
-            Row() {
-              Row()
-                .width(8)
-                .height(8)
-                .borderRadius(4)
-                .backgroundColor(row.connected ? TechTheme.ok : TechTheme.dim)
-                .margin({ right: 10 })
-              Column() {
-                Text(row.title)
-                  .fontSize(15)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(TechTheme.text)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text((row.branch.length > 0 ? row.branch + ' · ' : '') + row.handle +
-                  (row.writable ? '' : ' · 只读'))
-                  .fontSize(11)
-                  .fontFamily('monospace')
-                  .fontColor(TechTheme.muted)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .width('100%')
-                  .margin({ top: 3 })
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-              Text(row.connected ? '在线' : '离线')
-                .fontSize(11)
-                .fontColor(row.connected ? TechTheme.okText : TechTheme.muted)
-                .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-                .backgroundColor(row.connected ? TechTheme.okSoft : TechTheme.surfaceSoft)
-                .borderRadius(999)
-              Text('›')
-                .fontSize(18)
-                .fontColor(TechTheme.accent)
-                .margin({ left: 8 })
+            Column() {
+              ForEach(this.terminals, (row: TerminalRow, index: number) => {
+                Row() {
+                  Row()
+                    .width(8)
+                    .height(8)
+                    .borderRadius(MobileRadii.pill)
+                    .backgroundColor(row.connected ? MobileColor.statusGreen : MobileColor.textMuted)
+                    .margin({ right: MobileSpacing.md })
+                  Column() {
+                    Text(row.title)
+                      .fontSize(MobileType.rowTitle)
+                      .fontColor(MobileColor.textPrimary)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    Text((row.branch.length > 0 ? row.branch + ' · ' : '') + row.handle +
+                      (row.writable ? '' : ' · 只读'))
+                      .fontSize(MobileType.meta)
+                      .fontColor(MobileColor.textSecondary)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .width('100%')
+                      .margin({ top: MobileSpacing.xxs })
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+                  Text(row.connected ? '在线' : '离线')
+                    .fontSize(MobileType.meta)
+                    .fontColor(row.connected ? MobileColor.statusGreen : MobileColor.textMuted)
+                    .margin({ left: MobileSpacing.sm })
+                  Text('›')
+                    .fontSize(MobileType.rowTitle)
+                    .fontColor(MobileColor.textMuted)
+                    .margin({ left: MobileSpacing.xs })
+                }
+                .width('100%')
+                .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
+                .border({ width: { bottom: index < this.terminals.length - 1 ? 1 : 0 }, color: MobileColor.separator })
+                .onClick((): void => {
+                  this.onOpenTerminal(row.handle);
+                })
+              }, (row: TerminalRow) => row.handle)
             }
             .width('100%')
-            .padding(13)
-            .backgroundColor(TechTheme.surface)
-            .borderRadius(16)
-            .border({ width: 1, color: TechTheme.border })
-            .shadow({ radius: 14, color: TechTheme.shadowSoft, offsetX: 0, offsetY: 4 })
-            .margin({ bottom: 10 })
-            .onClick((): void => {
-              this.onOpenTerminal(row.handle);
-            })
+            .backgroundColor(MobileColor.sheetGroup)
+            .borderRadius(MobileRadii.surface)
           }
-        }, (row: TerminalRow) => row.handle)
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.md })
+        .scrollBar(BarState.Off)
+      } else {
+        Blank().layoutWeight(1)
       }
-      .width('100%')
-      .layoutWeight(1)
-      .padding({ left: 16, right: 16 })
-      .scrollBar(BarState.Off)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(TechTheme.bg)
+    .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)
   }
 }

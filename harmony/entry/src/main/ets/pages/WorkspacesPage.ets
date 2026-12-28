@@ -1,12 +1,13 @@
 /**
- * 工作区页（workspaces page）：顶部 HUD 展示连接状态与概览，支持搜索与「有终端」筛选，
+ * 工作区页（workspaces page）：顶部展示连接状态与概览，支持搜索与「有终端」筛选，
  * 点卡片按钮进终端列表或改动页。连接未就绪时显示等待文案，变为已连接后自动加载。
+ * 视觉对齐官方移动端分组列表：分组底色 + 圆角 16 卡片，无渐变与装饰性 HUD。
  */
 
 import { SessionController } from '../common/session/session-controller';
 import { RepoListRequest, WorktreePsRequest } from '../common/session/rpc-params';
 import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
-import { TechTheme } from '../common/ui/tech-theme';
+import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { parseRepoList, parseWorktreePs, RepoRow, WorktreeRow } from '../common/workspace/workspace-models';
 
 @Component
@@ -101,269 +102,195 @@ export struct WorkspacesPage {
     return 'OFFLINE';
   }
 
-  private stateColor(): string {
+  private stateColor(): Resource {
     if (this.connectionState === 'connected') {
-      return TechTheme.ok;
+      return MobileColor.statusGreen;
     }
     if (this.connectionState === 'waiting') {
-      return TechTheme.warn;
+      return MobileColor.statusAmber;
     }
     if (this.connectionState === 'connecting') {
-      return TechTheme.accent;
+      return MobileColor.accentBlue;
     }
-    return TechTheme.dim;
+    return MobileColor.textMuted;
   }
 
   build() {
     Column() {
-      Column() {
-        Row() {
-          Text('ORCA // LINK')
-            .fontSize(10)
-            .fontFamily('monospace')
-            .letterSpacing(2)
-            .fontColor(TechTheme.cyanSoft)
-          Blank()
-          Row() {
-            Row()
-              .width(8)
-              .height(8)
-              .borderRadius(4)
-              .backgroundColor(this.stateColor())
-            Text(this.stateText())
-              .fontSize(10)
-              .fontFamily('monospace')
-              .fontColor(TechTheme.inkText)
-              .margin({ left: 5 })
-          }
-          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-          .borderRadius(999)
-          .backgroundColor(TechTheme.inkCyan)
-          .border({ width: 1, color: TechTheme.inkLine })
-        }
-        .width('100%')
-
+      Row() {
         Text('工作区')
-          .fontSize(24)
+          .fontSize(MobileType.pageTitle)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#ffffff')
-          .width('100%')
-          .margin({ top: 4 })
-
-        Text(this.endpoint.length > 0 ? this.endpoint : '未配对主机')
-          .fontSize(11)
-          .fontFamily('monospace')
-          .fontColor(TechTheme.inkMuted)
-          .width('100%')
-          .margin({ top: 6 })
-
+          .fontColor(MobileColor.textPrimary)
+        Blank()
         Row() {
-          Text(this.worktrees.length.toString())
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.cyanSoft)
-          Text(' WORKTREES · ')
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.inkMuted)
-          Text(this.repos.length.toString())
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.cyanSoft)
-          Text(' REPOS · ')
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.inkMuted)
-          Text(this.totalTerminals().toString())
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.cyanSoft)
-          Text(' TERMINAL')
-            .fontSize(11)
-            .fontFamily('monospace')
-            .fontColor(TechTheme.inkMuted)
+          Row()
+            .width(8)
+            .height(8)
+            .borderRadius(MobileRadii.pill)
+            .backgroundColor(this.stateColor())
+            .margin({ right: MobileSpacing.xsm })
+          Text(this.stateText())
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textSecondary)
         }
-        .width('100%')
-        .margin({ top: 4 })
+        .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
+        .backgroundColor(MobileColor.bgRaised)
+        .borderRadius(MobileRadii.pill)
       }
       .width('100%')
-      .padding({ left: 15, right: 15, top: 13, bottom: 13 })
-      .borderRadius(20)
-      .linearGradient({
-        angle: 135,
-        colors: [[TechTheme.ink, 0], [TechTheme.inkMid, 0.62], [TechTheme.inkCyan, 1]]
-      })
-      .shadow({ radius: 24, color: TechTheme.shadowInk, offsetX: 0, offsetY: 10 })
+      .alignItems(VerticalAlign.Bottom)
+
+      Text(this.endpoint.length > 0 ? this.endpoint : '未配对主机')
+        .fontSize(MobileType.meta)
+        .fontColor(MobileColor.textSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+        .margin({ top: MobileSpacing.xs })
+
+      Text(this.worktrees.length.toString() + ' 个工作区 · ' + this.repos.length.toString() + ' 个仓库 · ' +
+        this.totalTerminals().toString() + ' 个终端')
+        .fontSize(MobileType.meta)
+        .fontColor(MobileColor.textMuted)
+        .width('100%')
+        .margin({ top: MobileSpacing.xxs })
 
       Row() {
         TextInput({ placeholder: '搜索分支或路径…', text: this.keyword })
           .layoutWeight(1)
-          .height(42)
-          .fontSize(13)
-          .fontColor(TechTheme.text)
-          .placeholderColor(TechTheme.dim)
-          .backgroundColor(TechTheme.surface)
-          .borderRadius(14)
-          .border({ width: 1, color: TechTheme.border })
-          .caretColor(TechTheme.accent)
+          .height(40)
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.textPrimary)
+          .placeholderColor(MobileColor.textMuted)
+          .backgroundColor(MobileColor.sheetGroup)
+          .borderRadius(MobileRadii.control)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.md })
+          .caretColor(MobileColor.accentBlue)
           .onChange((value: string): void => {
             this.keyword = value;
           })
         Text('刷新')
-          .fontSize(12)
-          .fontColor(TechTheme.text)
-          .padding({ left: 12, right: 12, top: 11, bottom: 11 })
-          .backgroundColor(TechTheme.surface)
-          .borderRadius(14)
-          .border({ width: 1, color: TechTheme.border })
-          .margin({ left: 8 })
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.accentBlue)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+          .margin({ left: MobileSpacing.sm })
           .onClick((): void => {
             this.refresh();
           })
       }
       .width('100%')
-      .margin({ top: 12 })
+      .margin({ top: MobileSpacing.md })
 
       Row() {
         Text('全部 ' + this.worktrees.length.toString())
-          .fontSize(12)
+          .fontSize(MobileType.meta)
           .fontWeight(FontWeight.Medium)
-          .fontColor('#ffffff')
-          .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-          .borderRadius(999)
-          .linearGradient({ angle: 135, colors: [[TechTheme.accent, 0], [TechTheme.cyan, 1]] })
+          .fontColor(!this.onlyWithTerminal ? MobileColor.onAccent : MobileColor.textSecondary)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
+          .backgroundColor(!this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.bgRaised)
+          .borderRadius(MobileRadii.pill)
           .onClick((): void => {
             this.onlyWithTerminal = false;
           })
         Text('有终端 ' + this.totalTerminals().toString())
-          .fontSize(12)
+          .fontSize(MobileType.meta)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.onlyWithTerminal ? '#ffffff' : TechTheme.muted)
-          .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-          .borderRadius(999)
-          .backgroundColor(this.onlyWithTerminal ? TechTheme.ink : TechTheme.surface)
-          .border({ width: 1, color: TechTheme.border })
-          .margin({ left: 8 })
+          .fontColor(this.onlyWithTerminal ? MobileColor.onAccent : MobileColor.textSecondary)
+          .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
+          .backgroundColor(this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.bgRaised)
+          .borderRadius(MobileRadii.pill)
+          .margin({ left: MobileSpacing.sm })
           .onClick((): void => {
             this.onlyWithTerminal = true;
           })
-        Blank()
-        Text('SYNCED')
-          .fontSize(10)
-          .fontFamily('monospace')
-          .fontColor(TechTheme.dim)
       }
       .width('100%')
-      .margin({ top: 10 })
+      .margin({ top: MobileSpacing.md })
 
       if (this.message.length > 0) {
         Text(this.message)
-          .fontSize(12)
-          .fontColor(TechTheme.warnText)
+          .fontSize(MobileType.footnote)
+          .fontColor(MobileColor.statusAmberText)
           .width('100%')
-          .margin({ top: 8 })
+          .margin({ top: MobileSpacing.sm })
       }
 
       List() {
-        ForEach(this.visibleWorktrees(), (row: WorktreeRow, index: number) => {
+        ForEach(this.visibleWorktrees(), (row: WorktreeRow) => {
           ListItem() {
-            Row() {
-              if (index === 0) {
-                Row()
-                  .width(3)
-                  .height(64)
-                  .borderRadius(2)
-                  .margin({ right: 10 })
-                  .linearGradient({ angle: 180, colors: [[TechTheme.accent, 0], [TechTheme.cyan, 1]] })
-              }
-              Column() {
-                Row() {
-                  Text(row.branch.length > 0 ? row.branch : row.id)
-                    .fontSize(13)
-                    .fontWeight(FontWeight.Bold)
-                    .fontFamily('monospace')
-                    .fontColor(TechTheme.text)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .layoutWeight(1)
-                  Text(row.liveTerminalCount > 0 ? row.liveTerminalCount.toString() + ' 终端'
-                    : row.liveTerminalCount.toString() + 'T')
-                    .fontSize(11)
-                    .fontColor(row.liveTerminalCount > 0 ? TechTheme.accent : TechTheme.dim)
-                    .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-                    .backgroundColor(row.liveTerminalCount > 0 ? TechTheme.accentSoft : TechTheme.surfaceSoft)
-                    .borderRadius(999)
-                }
-                .width('100%')
-
-                Text(row.path)
-                  .fontSize(11)
-                  .fontFamily('monospace')
-                  .fontColor(TechTheme.muted)
+            Column() {
+              Row() {
+                Text(row.branch.length > 0 ? row.branch : row.id)
+                  .fontSize(MobileType.rowTitle)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(MobileColor.textPrimary)
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .width('100%')
-                  .margin({ top: 3 })
-
-                Row() {
-                  Text('终端')
-                    .fontSize(12)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor('#ffffff')
-                    .padding({ left: 16, right: 16, top: 7, bottom: 7 })
-                    .borderRadius(999)
-                    .linearGradient({ angle: 135, colors: [[TechTheme.accent, 0], [TechTheme.cyan, 1]] })
-                    .shadow({ radius: 12, color: TechTheme.shadowBrand, offsetX: 0, offsetY: 4 })
-                    .onClick((): void => {
-                      this.onOpenTerminals(row.id);
-                    })
-                  Text('改动')
-                    .fontSize(12)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor(TechTheme.text)
-                    .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-                    .borderRadius(999)
-                    .backgroundColor(TechTheme.surface)
-                    .border({ width: 1, color: TechTheme.border })
-                    .margin({ left: 8 })
-                    .onClick((): void => {
-                      this.onOpenDiff(row.id);
-                    })
-                }
-                .width('100%')
-                .margin({ top: 9 })
+                  .layoutWeight(1)
+                Text(row.liveTerminalCount > 0 ? row.liveTerminalCount.toString() + ' 终端'
+                  : row.liveTerminalCount.toString() + 'T')
+                  .fontSize(MobileType.meta)
+                  .fontColor(row.liveTerminalCount > 0 ? MobileColor.accentBlue : MobileColor.textMuted)
+                  .margin({ left: MobileSpacing.sm })
               }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.Start)
+              .width('100%')
+
+              Text(row.path)
+                .fontSize(MobileType.meta)
+                .fontColor(MobileColor.textSecondary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .width('100%')
+                .margin({ top: MobileSpacing.xxs })
+
+              Row() {
+                Text('终端')
+                  .fontSize(MobileType.rowSubtitle)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(MobileColor.accentBlue)
+                  .padding({ top: MobileSpacing.xsm, bottom: MobileSpacing.xsm, right: MobileSpacing.lg })
+                  .onClick((): void => {
+                    this.onOpenTerminals(row.id);
+                  })
+                Text('改动')
+                  .fontSize(MobileType.rowSubtitle)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(MobileColor.textSecondary)
+                  .padding({ top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
+                  .onClick((): void => {
+                    this.onOpenDiff(row.id);
+                  })
+              }
+              .width('100%')
+              .margin({ top: MobileSpacing.xs })
             }
             .width('100%')
-            .padding(12)
-            .backgroundColor(TechTheme.surface)
-            .borderRadius(16)
-            .border({ width: 1, color: index === 0 ? TechTheme.borderBlue : TechTheme.border })
-            .shadow({ radius: 14, color: TechTheme.shadowSoft, offsetX: 0, offsetY: 4 })
-            .margin({ bottom: 10 })
+            .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.sm })
+            .backgroundColor(MobileColor.sheetGroup)
+            .borderRadius(MobileRadii.surface)
+            .alignItems(HorizontalAlign.Start)
           }
         }, (row: WorktreeRow) => row.id)
       }
       .width('100%')
       .layoutWeight(1)
-      .margin({ top: 10 })
+      .margin({ top: MobileSpacing.md })
       .scrollBar(BarState.Off)
 
       if (this.repos.length > 0) {
         Text('仓库 ' + this.repos.length.toString() + ' 个：' + this.repos[0].name +
           (this.repos.length > 1 ? ' 等' : ''))
-          .fontSize(11)
-          .fontColor(TechTheme.dim)
+          .fontSize(MobileType.meta)
+          .fontColor(MobileColor.textMuted)
           .width('100%')
-          .margin({ top: 2, bottom: 6 })
+          .margin({ top: MobileSpacing.sm, bottom: MobileSpacing.xs })
       }
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 16, right: 16, top: 10 })
-    .backgroundColor(TechTheme.bg)
+    .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.lg })
+    .backgroundColor(MobileColor.groupedPage)
     .alignItems(HorizontalAlign.Start)
   }
 }

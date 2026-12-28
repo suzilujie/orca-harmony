@@ -1,5 +1,6 @@
 /**
  * 配对页（pairing page）：扫码或将配对码粘贴到输入区，解析出主机地址、设备令牌与主机公钥后交给上层保存并建连。
+ * 布局与视觉对齐官方移动端：原生表单风格、主题色主按钮、分组输入区，无渐变与装饰性 HUD。
  * 支持 orca://pair?code=... 链接、完整配对码与纯 Base64URL 码；解析失败在输入卡片内按主机端同款原因提示。
  */
 
@@ -9,7 +10,7 @@ import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { parsePairingCodeDetailed } from '../common/pairing/pairing-code';
 import { hostFromPairingOffer } from '../common/session/offer-adapter';
 import { PairedHost } from '../common/store/pairing-store';
-import { TechTheme } from '../common/ui/tech-theme';
+import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 
 @Component
 export struct PairingPage {
@@ -55,128 +56,99 @@ export struct PairingPage {
 
   build() {
     Column() {
-      Stack() {
-        Row()
-          .width(116)
-          .height(116)
-          .borderRadius(58)
-          .border({ width: 1, color: TechTheme.borderBlue, style: BorderStyle.Dashed })
-        Row() {
-          Text('O')
-            .fontSize(32)
-            .fontWeight(FontWeight.Bold)
-            .fontFamily('monospace')
-            .fontColor('#ffffff')
-        }
-        .width(72)
-        .height(72)
-        .borderRadius(22)
-        .justifyContent(FlexAlign.Center)
-        .linearGradient({ angle: 135, colors: [[TechTheme.accent, 0], [TechTheme.cyan, 1]] })
-        .shadow({ radius: 26, color: TechTheme.shadowBrand, offsetX: 0, offsetY: 10 })
-      }
-      .margin({ top: 34, bottom: 10 })
-
-      Text('连接桌面 Orca')
-        .fontSize(24)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(TechTheme.text)
-      Text('扫码最快，也可以把配对码粘贴到下面')
-        .fontSize(13)
-        .fontColor(TechTheme.muted)
-        .margin({ top: 6 })
-
-      Text('扫码连接')
-        .width('100%')
-        .height(50)
-        .fontSize(15)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#ffffff')
-        .textAlign(TextAlign.Center)
-        .borderRadius(16)
-        .linearGradient({ angle: 135, colors: [[TechTheme.accent, 0], [TechTheme.cyan, 1]] })
-        .shadow({ radius: 18, color: TechTheme.shadowBrand, offsetX: 0, offsetY: 6 })
-        .margin({ top: 22 })
-        .onClick((): void => {
-          this.scanAndConnect();
-        })
-
-      Row() {
-        Row().height(1).backgroundColor(TechTheme.border).layoutWeight(1)
-        Text('或粘贴配对码')
-          .fontSize(11)
-          .fontFamily('monospace')
-          .fontColor(TechTheme.dim)
-          .margin({ left: 10, right: 10 })
-        Row().height(1).backgroundColor(TechTheme.border).layoutWeight(1)
-      }
-      .width('100%')
-      .margin({ top: 12, bottom: 12 })
-
       Column() {
-        Text('PAIRING CODE')
-          .fontSize(10)
-          .fontFamily('monospace')
-          .letterSpacing(2)
-          .fontColor(TechTheme.accent)
+        Text('连接桌面 Orca')
+          .fontSize(MobileType.pageTitle)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(MobileColor.textPrimary)
           .width('100%')
+        Text('扫码最快，也可以把配对码粘贴到下面')
+          .fontSize(MobileType.footnote)
+          .fontColor(MobileColor.textSecondary)
+          .width('100%')
+          .margin({ top: MobileSpacing.xsm })
+
+        Button('扫码连接')
+          .width('100%')
+          .height(48)
+          .fontSize(MobileType.button)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(MobileColor.onAccent)
+          .backgroundColor(MobileColor.accentBlue)
+          .borderRadius(MobileRadii.control)
+          .margin({ top: MobileSpacing.xl })
+          .onClick((): void => {
+            this.scanAndConnect();
+          })
+
+        Row() {
+          Row().height(1).backgroundColor(MobileColor.separator).layoutWeight(1)
+          Text('或粘贴配对码')
+            .fontSize(MobileType.meta)
+            .fontColor(MobileColor.textMuted)
+            .margin({ left: MobileSpacing.md, right: MobileSpacing.md })
+          Row().height(1).backgroundColor(MobileColor.separator).layoutWeight(1)
+        }
+        .width('100%')
+        .margin({ top: MobileSpacing.lgx, bottom: MobileSpacing.md })
+
+        Text('配对码')
+          .fontSize(MobileType.sectionHeader)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(MobileColor.textSecondary)
+          .width('100%')
+          .margin({ bottom: MobileSpacing.xs })
+
         TextArea({ placeholder: '粘贴配对码或 orca://pair 链接', text: this.codeText })
-          .height(92)
-          .fontSize(12)
-          .fontFamily('monospace')
-          .fontColor(TechTheme.text)
-          .placeholderColor(TechTheme.dim)
-          .backgroundColor(TechTheme.surface)
-          .caretColor(TechTheme.accent)
-          .padding(0)
-          .margin({ top: 6 })
+          .width('100%')
+          .height(96)
+          .fontSize(MobileType.rowSubtitle)
+          .fontColor(MobileColor.textPrimary)
+          .placeholderColor(MobileColor.textMuted)
+          .backgroundColor(MobileColor.bgBase)
+          .borderRadius(MobileRadii.control)
+          .border({ width: 1, color: MobileColor.inputBorder })
+          .caretColor(MobileColor.accentBlue)
+          .padding(MobileSpacing.md)
           .onChange((value: string): void => {
             this.codeText = value;
           })
+
         if (this.message.length > 0) {
-          Text('✗ ' + this.message)
-            .fontSize(11)
-            .fontColor(TechTheme.dangerText)
+          Text(this.message)
+            .fontSize(MobileType.footnote)
+            .fontColor(MobileColor.statusRed)
             .width('100%')
-            .padding({ left: 9, right: 9, top: 6, bottom: 6 })
-            .backgroundColor(TechTheme.dangerSoft)
-            .borderRadius(10)
-            .border({ width: 1, color: TechTheme.dangerLine })
-            .margin({ top: 8 })
+            .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+            .backgroundColor(MobileColor.statusRedTint)
+            .borderRadius(MobileRadii.control)
+            .margin({ top: MobileSpacing.sm })
         }
+
+        Button('解析并连接')
+          .width('100%')
+          .height(48)
+          .fontSize(MobileType.button)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(MobileColor.onAccent)
+          .backgroundColor(MobileColor.accentBlue)
+          .borderRadius(MobileRadii.control)
+          .margin({ top: MobileSpacing.md })
+          .onClick((): void => {
+            this.submitCode(this.codeText);
+          })
       }
       .width('100%')
-      .padding({ left: 13, right: 13, top: 12, bottom: 12 })
-      .backgroundColor(TechTheme.surface)
-      .borderRadius(18)
-      .border({ width: 1, color: TechTheme.border })
-      .shadow({ radius: 14, color: TechTheme.shadowSoft, offsetX: 0, offsetY: 4 })
+      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xxl })
       .alignItems(HorizontalAlign.Start)
 
-      Text('解析并连接')
-        .width('100%')
-        .height(46)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(TechTheme.text)
-        .textAlign(TextAlign.Center)
-        .backgroundColor(TechTheme.surface)
-        .borderRadius(16)
-        .border({ width: 1, color: TechTheme.border })
-        .margin({ top: 10 })
-        .onClick((): void => {
-          this.submitCode(this.codeText);
-        })
-
       Text('E2EE · 配对信息仅保存在本机')
-        .fontSize(11)
-        .fontFamily('monospace')
-        .fontColor(TechTheme.muted)
-        .margin({ top: 10 })
+        .fontSize(MobileType.meta)
+        .fontColor(MobileColor.textMuted)
+        .margin({ top: MobileSpacing.lg })
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 22, right: 22 })
-    .backgroundColor(TechTheme.bg)
+    .backgroundColor(MobileColor.bgBase)
   }
 }

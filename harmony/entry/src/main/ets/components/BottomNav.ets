@@ -1,9 +1,10 @@
 /**
- * 底部导航（bottom nav）：工作区 / 终端 / 改动 / 设置 四个一级入口。
- * 白色悬浮胶囊里排四个标签，当前项用蓝青渐变胶囊高亮；终端页与配对页不显示。
+ * 底部标签栏（bottom tab bar）：对齐官方移动端底部 Tab 样式。
+ * 平铺在页面底部的标签栏，顶部一条细分隔线，当前项用主题蓝高亮，其余为次要文字色；
+ * 无渐变与悬浮胶囊。终端页与配对页不显示。
  */
 
-import { TechTheme } from '../common/ui/tech-theme';
+import { MobileColor, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 
 interface NavItem {
   key: string;
@@ -24,38 +25,28 @@ export struct BottomNav {
   onSelect: (key: string) => void = (_key: string): void => {};
 
   build() {
-    Column() {
-      Row() {
-        ForEach(NAV_ITEMS, (item: NavItem) => {
-          Column() {
-            Text(item.icon)
-              .fontSize(15)
-              .fontColor(this.current === item.key ? '#ffffff' : TechTheme.muted)
-            Text(item.label)
-              .fontSize(10)
-              .margin({ top: 2 })
-              .fontWeight(this.current === item.key ? FontWeight.Medium : FontWeight.Normal)
-              .fontColor(this.current === item.key ? '#ffffff' : TechTheme.muted)
-          }
-          .layoutWeight(1)
-          .padding({ top: 6, bottom: 6 })
-          .borderRadius(16)
-          .linearGradient(this.current === item.key
-            ? { angle: 135, colors: [[TechTheme.accent, 0], [TechTheme.cyan, 1]] }
-            : { angle: 135, colors: [[TechTheme.surface, 0], [TechTheme.surface, 1]] })
-          .onClick((): void => {
-            this.onSelect(item.key);
-          })
-        }, (item: NavItem) => item.key)
-      }
-      .width('100%')
-      .padding(6)
-      .backgroundColor(TechTheme.surface)
-      .borderRadius(24)
-      .border({ width: 1, color: TechTheme.border })
-      .shadow({ radius: 22, color: TechTheme.shadowFloat, offsetX: 0, offsetY: 8 })
+    Row() {
+      ForEach(NAV_ITEMS, (item: NavItem) => {
+        Column() {
+          Text(item.icon)
+            .fontSize(17)
+            .fontColor(this.current === item.key ? MobileColor.accentBlue : MobileColor.textMuted)
+          Text(item.label)
+            .fontSize(MobileType.tabLabel)
+            .fontWeight(this.current === item.key ? FontWeight.Medium : FontWeight.Normal)
+            .fontColor(this.current === item.key ? MobileColor.accentBlue : MobileColor.textMuted)
+            .margin({ top: MobileSpacing.xxs })
+        }
+        .layoutWeight(1)
+        .padding({ top: MobileSpacing.sm, bottom: MobileSpacing.xsm })
+        .onClick((): void => {
+          this.onSelect(item.key);
+        })
+      }, (item: NavItem) => item.key)
     }
     .width('100%')
-    .padding({ left: 16, right: 16, bottom: 14 })
+    .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm })
+    .backgroundColor(MobileColor.bgBase)
+    .border({ width: { top: 1 }, color: MobileColor.separator })
   }
 }
