@@ -12,6 +12,7 @@ import { hostFromPairingOffer } from '../common/session/offer-adapter';
 import { PairedHost } from '../common/store/pairing-store';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
+import { BrandMark } from '../components/BrandMark';
 
 @Component
 export struct PairingPage {
@@ -22,13 +23,13 @@ export struct PairingPage {
   private submitCode(text: string): void {
     const trimmed = text.trim();
     if (trimmed.length === 0) {
-      this.message = '请粘贴配对码（orca://pair?code=... 或纯 Base64URL）';
+      this.message = '请粘贴配对码（配对链接或纯配对码）';
       return;
     }
     const parsed = parsePairingCodeDetailed(trimmed);
     if (!parsed.ok || parsed.offer === undefined) {
       const reason = parsed.reason !== undefined ? parsed.reason : 'invalid-input';
-      this.message = '配对码无效：' + reason;
+      this.message = '配对码无效：' + this.reasonLabel(reason);
       return;
     }
     const outcome = hostFromPairingOffer(parsed.offer);
@@ -55,10 +56,43 @@ export struct PairingPage {
     });
   }
 
+  /** 把配对码解析失败的原因码翻成中文提示，编排在输入框下方。 */
+  private reasonLabel(reason: string): string {
+    if (reason === 'empty') {
+      return '请先粘贴配对码';
+    }
+    if (reason === 'extra-text-or-quotes') {
+      return '只保留配对码本身，去掉多余文字或引号';
+    }
+    if (reason === 'whitespace-in-code') {
+      return '配对码里有多余空白，请重新复制';
+    }
+    if (reason === 'incomplete-code') {
+      return '配对码不完整，请重新复制';
+    }
+    if (reason === 'mobile-only') {
+      return '这个配对码只能用于移动端';
+    }
+    if (reason === 'expired-link') {
+      return '配对码已过期，请在电脑端重新生成';
+    }
+    if (reason === 'unsupported-version') {
+      return '版本不受支持，请升级应用或电脑端';
+    }
+    if (reason === 'incompatible-payload') {
+      return '配对码内容不兼容，请在电脑端重新生成';
+    }
+    return '无法识别，请检查是否复制完整';
+  }
+
   build() {
     Column() {
       Column() {
-        Text('连接桌面 Orca')
+        Row() {
+          BrandMark({ size: 44 })
+        }
+        .margin({ bottom: MobileSpacing.lg })
+        Text('连接桌面端')
           .fontSize(MobileType.pageTitle)
           .fontWeight(FontWeight.Bold)
           .fontColor(MobileColor.textPrimary)
@@ -71,7 +105,7 @@ export struct PairingPage {
 
         Button('扫码连接')
           .width('100%')
-          .height(48)
+          .height(44)
           .fontSize(MobileType.button)
           .fontWeight(FontWeight.Medium)
           .fontColor(MobileColor.onAccent)
@@ -100,16 +134,16 @@ export struct PairingPage {
           .width('100%')
           .margin({ bottom: MobileSpacing.xs })
 
-        TextArea({ placeholder: '粘贴配对码或 orca://pair 链接', text: this.codeText })
+        TextArea({ placeholder: '粘贴配对码或配对链接', text: this.codeText })
           .width('100%')
-          .height(96)
+          .height(88)
           .fontSize(MobileType.rowSubtitle)
           .fontColor(MobileColor.textPrimary)
           .placeholderColor(MobileColor.textMuted)
-          .backgroundColor(MobileColor.bgBase)
+          .backgroundColor(MobileColor.sheetGroup)
           .borderRadius(MobileRadii.control)
           .border({ width: 1, color: MobileColor.inputBorder })
-          .caretColor(MobileColor.accentBlue)
+          .caretColor(MobileColor.brandRed)
           .padding(MobileSpacing.md)
           .onChange((value: string): void => {
             this.codeText = value;
@@ -117,22 +151,24 @@ export struct PairingPage {
 
         if (this.message.length > 0) {
           Text(this.message)
-            .fontSize(MobileType.footnote)
+            .fontSize(MobileType.meta)
             .fontColor(MobileColor.statusRed)
             .width('100%')
             .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
             .backgroundColor(MobileColor.statusRedTint)
-            .borderRadius(MobileRadii.control)
+            .border({ width: { left: 3 }, color: MobileColor.statusRed })
+            .borderRadius(MobileRadii.mark)
             .margin({ top: MobileSpacing.sm })
         }
 
         Button('解析并连接')
           .width('100%')
-          .height(48)
+          .height(44)
           .fontSize(MobileType.button)
           .fontWeight(FontWeight.Medium)
-          .fontColor(MobileColor.onAccent)
-          .backgroundColor(MobileColor.accentBlue)
+          .fontColor(MobileColor.accentBlue)
+          .backgroundColor(MobileColor.sheetGroup)
+          .border({ width: 1, color: MobileColor.accentBlue })
           .borderRadius(MobileRadii.control)
           .margin({ top: MobileSpacing.md })
           .onClick((): void => {
@@ -140,10 +176,10 @@ export struct PairingPage {
           })
       }
       .width('100%')
-      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: MobileSpacing.xxl })
+      .padding({ left: MobileSpacing.screenInset, right: MobileSpacing.screenInset, top: 64 })
       .alignItems(HorizontalAlign.Start)
 
-      Text('E2EE · 配对信息仅保存在本机')
+      Text('配对信息仅保存在本机 · 端到端加密')
         .fontSize(MobileType.meta)
         .fontColor(MobileColor.textMuted)
         .margin({ top: MobileSpacing.lg })

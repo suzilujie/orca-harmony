@@ -126,15 +126,15 @@ export struct TerminalPage {
 
   private pillLabel(): string {
     if (this.status === '终端流已结束') {
-      return 'STREAM ENDED';
+      return '流已结束';
     }
     if (this.status.indexOf('断开') >= 0 || this.status.indexOf('错误') >= 0) {
-      return 'RETRY';
+      return '重试';
     }
     if (this.ready) {
-      return 'LIVE · E2EE';
+      return '在线 · 已加密';
     }
-    return 'SUBSCRIBING';
+    return '订阅中';
   }
 
   private pillColor(): Resource {
@@ -202,7 +202,8 @@ export struct TerminalPage {
           .fontSize(MobileType.meta)
           .fontColor(this.pillColor())
           .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
-          .backgroundColor(MobileColor.bgRaised)
+          .backgroundColor(MobileColor.sheetGroup)
+          .border({ width: 1, color: MobileColor.separator })
           .borderRadius(MobileRadii.pill)
           .margin({ left: MobileSpacing.sm })
       }
@@ -216,7 +217,7 @@ export struct TerminalPage {
           } else {
             Text(this.status)
               .fontSize(MobileType.footnote)
-              .fontColor(TERMINAL_CANVAS_MUTED_TEXT)
+              .fontColor(MobileColor.textSecondary)
           }
         }
         .width('100%')
@@ -224,8 +225,8 @@ export struct TerminalPage {
         .justifyContent(this.ready ? FlexAlign.Start : FlexAlign.Center)
         .borderRadius(MobileRadii.surface)
         .clip(true)
-        .backgroundColor(MobileColor.terminalBg)
-        .border({ width: 1, color: MobileColor.borderSubtle })
+        .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: 1, color: MobileColor.separator })
       }
       .width('100%')
       .layoutWeight(1)

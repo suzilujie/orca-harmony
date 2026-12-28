@@ -1,6 +1,6 @@
 /**
- * 底部标签栏（bottom tab bar）：对齐官方移动端底部 Tab 样式。
- * 平铺在页面底部的标签栏，顶部一条细分隔线，当前项用主题蓝高亮，其余为次要文字色；
+ * 底部标签栏（bottom tab bar）：扁平方案 A。
+ * 白底加顶部 1px 分割线，五个中文标签配系统线性图标，当前项用中国红，其余为弱化文字色；
  * 无渐变与悬浮胶囊。终端页与配对页不显示。
  */
 
@@ -9,15 +9,15 @@ import { MobileColor, MobileSpacing, MobileType } from '../common/ui/mobile-them
 export interface NavItem {
   key: string;
   label: string;
-  icon: string;
+  symbol: Resource;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'workspaces', label: '工作区', icon: '▦' },
-  { key: 'terminals', label: '终端', icon: '▸' },
-  { key: 'diff', label: '改动', icon: '±' },
-  { key: 'tasks', label: '任务', icon: '☑' },
-  { key: 'settings', label: '设置', icon: '⋯' }
+  { key: 'workspaces', label: '工作区', symbol: $r('sys.symbol.square_grid_2x2') },
+  { key: 'terminals', label: '终端', symbol: $r('sys.symbol.code') },
+  { key: 'diff', label: '改动', symbol: $r('sys.symbol.arrow_left_arrow_right') },
+  { key: 'tasks', label: '任务', symbol: $r('sys.symbol.checkmark_square') },
+  { key: 'settings', label: '设置', symbol: $r('sys.symbol.gearshape') }
 ];
 
 @Component
@@ -29,17 +29,17 @@ export struct BottomNav {
     Row() {
       ForEach(NAV_ITEMS, (item: NavItem) => {
         Column() {
-          Text(item.icon)
-            .fontSize(17)
-            .fontColor(this.current === item.key ? MobileColor.accentBlue : MobileColor.textMuted)
+          SymbolGlyph(item.symbol)
+            .fontSize(20)
+            .fontColor([this.current === item.key ? MobileColor.brandRed : MobileColor.textMuted])
           Text(item.label)
             .fontSize(MobileType.tabLabel)
             .fontWeight(this.current === item.key ? FontWeight.Medium : FontWeight.Normal)
-            .fontColor(this.current === item.key ? MobileColor.accentBlue : MobileColor.textMuted)
+            .fontColor(this.current === item.key ? MobileColor.brandRed : MobileColor.textMuted)
             .margin({ top: MobileSpacing.xxs })
         }
         .layoutWeight(1)
-        .padding({ top: MobileSpacing.sm, bottom: MobileSpacing.xsm })
+        .padding({ top: MobileSpacing.sm, bottom: MobileSpacing.md })
         .onClick((): void => {
           this.onSelect(item.key);
         })
@@ -47,7 +47,7 @@ export struct BottomNav {
     }
     .width('100%')
     .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm })
-    .backgroundColor(MobileColor.bgBase)
+    .backgroundColor(MobileColor.sheetGroup)
     .border({ width: { top: 1 }, color: MobileColor.separator })
   }
 }

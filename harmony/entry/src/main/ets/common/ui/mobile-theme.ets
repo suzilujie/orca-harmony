@@ -1,9 +1,11 @@
 /**
- * 移动端主题令牌：与官方移动端 mobile/src/theme/mobile-theme.ts 对齐。
+ * 移动端主题令牌：方案 A「宣纸赤星」扁平主题。
  * 颜色走资源（resources/base 浅色、resources/dark 深色）跟随系统深浅色；
- * 间距 spacing、圆角 radii、字号 type 采用官方同一刻度。
+ * 宣纸底、纯白扁平卡、中国红主色（brandRed），圆角收小到 4 像素以内，字号按 24/18/15/13/12/11 取阶梯。
  */
 export class MobileColor {
+  static readonly brandRed: Resource = $r('app.color.m_brand_red');
+  static readonly brandRedTint: Resource = $r('app.color.m_brand_red_tint');
   static readonly bgBase: Resource = $r('app.color.m_bg_base');
   static readonly bgPanel: Resource = $r('app.color.m_bg_panel');
   static readonly bgRaised: Resource = $r('app.color.m_bg_raised');
@@ -68,33 +70,33 @@ export class MobileSpacing {
   static readonly screenInset: number = 16;
 }
 
-/** 官方 radii：可点控件 12、标签胶囊 999、内容面 16、浮层 24、图标块 10、小标记 4 */
+/** 扁方圆角：控件 4、卡片 4、浮层 6、图标块 4、小标记与状态标签 2（无大圆角与胶囊卡） */
 export class MobileRadii {
-  static readonly control: number = 12;
-  static readonly pill: number = 999;
-  static readonly surface: number = 16;
-  static readonly floating: number = 24;
-  static readonly tile: number = 10;
-  static readonly mark: number = 4;
+  static readonly control: number = 4;
+  static readonly pill: number = 2;
+  static readonly surface: number = 4;
+  static readonly floating: number = 6;
+  static readonly tile: number = 4;
+  static readonly mark: number = 2;
 }
 
-/** 官方 type 刻度的字号（lineHeight 约为字号的 1.2~1.4 倍，页面按需取整） */
+/** 字号刻度（方案 A 扁平）：页标题 24、详情 18、行标题 15、副标 13、说明 12、标签 11、导航 10、等宽 12 */
 export class MobileType {
-  static readonly pageTitle: number = 25;
-  static readonly homeTabTitle: number = 23;
-  static readonly detailTitle: number = 19;
+  static readonly pageTitle: number = 24;
+  static readonly homeTabTitle: number = 22;
+  static readonly detailTitle: number = 18;
   static readonly navTitle: number = 17;
-  static readonly sectionHeader: number = 14;
-  static readonly sectionHeaderProminent: number = 17;
-  static readonly rowTitle: number = 16;
-  static readonly rowSubtitle: number = 14;
-  static readonly body: number = 16;
-  static readonly footnote: number = 14;
-  static readonly meta: number = 13;
+  static readonly sectionHeader: number = 13;
+  static readonly sectionHeaderProminent: number = 16;
+  static readonly rowTitle: number = 15;
+  static readonly rowSubtitle: number = 13;
+  static readonly body: number = 15;
+  static readonly footnote: number = 13;
+  static readonly meta: number = 12;
   static readonly badge: number = 11;
-  static readonly countBadge: number = 12;
-  static readonly tabLabel: number = 11;
-  static readonly button: number = 16;
-  static readonly buttonCompact: number = 14;
-  static readonly code: number = 15;
+  static readonly countBadge: number = 11;
+  static readonly tabLabel: number = 10;
+  static readonly button: number = 15;
+  static readonly buttonCompact: number = 13;
+  static readonly code: number = 12;
 }

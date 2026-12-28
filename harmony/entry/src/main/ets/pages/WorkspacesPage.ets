@@ -13,6 +13,7 @@ import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
 import { parseRepoList, parseWorktreePs, RepoRow, WorktreeRow } from '../common/workspace/workspace-models';
 import { publishFormSummary } from '../common/glance/form-bridge';
 import { LiveActivity } from '../common/liveview/live-activity';
+import { BrandMark } from '../components/BrandMark';
 
 @Component
 export struct WorkspacesPage {
@@ -117,15 +118,15 @@ export struct WorkspacesPage {
 
   private stateText(): string {
     if (this.connectionState === 'connected') {
-      return 'LIVE · E2EE';
+      return '在线 · 已加密';
     }
     if (this.connectionState === 'waiting') {
-      return 'RETRYING';
+      return '重连中';
     }
     if (this.connectionState === 'connecting') {
-      return 'LINKING';
+      return '连接中';
     }
-    return 'OFFLINE';
+    return '离线';
   }
 
   private stateColor(): Resource {
@@ -144,15 +145,17 @@ export struct WorkspacesPage {
   build() {
     Column() {
       Row() {
+        BrandMark({ size: 22 })
         Text('工作区')
           .fontSize(MobileType.pageTitle)
           .fontWeight(FontWeight.Bold)
           .fontColor(MobileColor.textPrimary)
+          .margin({ left: MobileSpacing.sm })
         Blank()
         Row() {
           Row()
-            .width(8)
-            .height(8)
+            .width(6)
+            .height(6)
             .borderRadius(MobileRadii.pill)
             .backgroundColor(this.stateColor())
             .margin({ right: MobileSpacing.xsm })
@@ -161,11 +164,12 @@ export struct WorkspacesPage {
             .fontColor(MobileColor.textSecondary)
         }
         .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm, top: MobileSpacing.xs, bottom: MobileSpacing.xs })
-        .backgroundColor(MobileColor.bgRaised)
+        .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: 1, color: MobileColor.separator })
         .borderRadius(MobileRadii.pill)
       }
       .width('100%')
-      .alignItems(VerticalAlign.Bottom)
+      .alignItems(VerticalAlign.Center)
 
       Text(this.endpoint.length > 0 ? this.endpoint : '未配对主机')
         .fontSize(MobileType.meta)
@@ -190,9 +194,10 @@ export struct WorkspacesPage {
           .fontColor(MobileColor.textPrimary)
           .placeholderColor(MobileColor.textMuted)
           .backgroundColor(MobileColor.sheetGroup)
+          .border({ width: 1, color: MobileColor.separator })
           .borderRadius(MobileRadii.control)
           .padding({ left: MobileSpacing.md, right: MobileSpacing.md })
-          .caretColor(MobileColor.accentBlue)
+          .caretColor(MobileColor.brandRed)
           .onChange((value: string): void => {
             this.keyword = value;
           })
@@ -214,7 +219,8 @@ export struct WorkspacesPage {
           .fontWeight(FontWeight.Medium)
           .fontColor(!this.onlyWithTerminal ? MobileColor.onAccent : MobileColor.textSecondary)
           .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
-          .backgroundColor(!this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.bgRaised)
+          .backgroundColor(!this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.sheetGroup)
+          .border({ width: 1, color: !this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.separator })
           .borderRadius(MobileRadii.pill)
           .onClick((): void => {
             this.onlyWithTerminal = false;
@@ -224,7 +230,8 @@ export struct WorkspacesPage {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.onlyWithTerminal ? MobileColor.onAccent : MobileColor.textSecondary)
           .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
-          .backgroundColor(this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.bgRaised)
+          .backgroundColor(this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.sheetGroup)
+          .border({ width: 1, color: this.onlyWithTerminal ? MobileColor.accentBlue : MobileColor.separator })
           .borderRadius(MobileRadii.pill)
           .margin({ left: MobileSpacing.sm })
           .onClick((): void => {
@@ -254,8 +261,7 @@ export struct WorkspacesPage {
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .layoutWeight(1)
-                Text(row.liveTerminalCount > 0 ? row.liveTerminalCount.toString() + ' 终端'
-                  : row.liveTerminalCount.toString() + 'T')
+                Text(row.liveTerminalCount.toString() + ' 个终端')
                   .fontSize(MobileType.meta)
                   .fontColor(row.liveTerminalCount > 0 ? MobileColor.accentBlue : MobileColor.textMuted)
                   .margin({ left: MobileSpacing.sm })
@@ -310,6 +316,7 @@ export struct WorkspacesPage {
             .width('100%')
             .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.sm })
             .backgroundColor(MobileColor.sheetGroup)
+            .border({ width: 1, color: MobileColor.separator })
             .borderRadius(MobileRadii.surface)
             .alignItems(HorizontalAlign.Start)
           }

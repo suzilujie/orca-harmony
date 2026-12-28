@@ -7,6 +7,7 @@ import { PairedHost } from '../common/store/pairing-store';
 import { DirectConnectionState } from '../common/transport/direct-connection-supervisor';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
+import { BrandMark } from '../components/BrandMark';
 
 @Component
 export struct SettingsPage {
@@ -59,17 +60,22 @@ export struct SettingsPage {
   build() {
     Scroll() {
       Column() {
-        Text('设置')
-          .fontSize(MobileType.pageTitle)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(MobileColor.textPrimary)
-          .width('100%')
-          .margin({ bottom: MobileSpacing.lg })
+        Row() {
+          BrandMark({ size: 22 })
+          Text('设置')
+            .fontSize(MobileType.pageTitle)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(MobileColor.textPrimary)
+            .margin({ left: MobileSpacing.sm })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .margin({ bottom: MobileSpacing.lg })
 
         Row() {
           Row()
-            .width(9)
-            .height(9)
+            .width(6)
+            .height(6)
             .borderRadius(MobileRadii.pill)
             .backgroundColor(this.stateColor())
             .margin({ right: MobileSpacing.sm })
@@ -85,13 +91,17 @@ export struct SettingsPage {
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
-          Text('E2EE v2')
-            .fontSize(MobileType.meta)
-            .fontColor(MobileColor.textMuted)
+          Text('端到端加密')
+            .fontSize(MobileType.badge)
+            .fontColor(MobileColor.brandRed)
+            .padding({ left: MobileSpacing.sm, right: MobileSpacing.sm, top: MobileSpacing.xxs, bottom: MobileSpacing.xxs })
+            .border({ width: 1, color: MobileColor.brandRed })
+            .borderRadius(MobileRadii.pill)
         }
         .width('100%')
         .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
         .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: 1, color: MobileColor.separator })
         .borderRadius(MobileRadii.surface)
 
         if (this.errorText.length > 0) {
@@ -158,6 +168,7 @@ export struct SettingsPage {
           }
           .width('100%')
           .backgroundColor(MobileColor.sheetGroup)
+          .border({ width: 1, color: MobileColor.separator })
           .borderRadius(MobileRadii.surface)
         } else {
           Text('尚未配对主机')
@@ -166,6 +177,7 @@ export struct SettingsPage {
             .width('100%')
             .padding(MobileSpacing.lg)
             .backgroundColor(MobileColor.sheetGroup)
+            .border({ width: 1, color: MobileColor.separator })
             .borderRadius(MobileRadii.surface)
         }
 
@@ -182,9 +194,9 @@ export struct SettingsPage {
               .fontSize(MobileType.rowTitle)
               .fontColor(MobileColor.textPrimary)
               .layoutWeight(1)
-            Text('重连')
-              .fontSize(MobileType.rowSubtitle)
-              .fontColor(MobileColor.accentBlue)
+            Text('›')
+              .fontSize(MobileType.rowTitle)
+              .fontColor(MobileColor.textMuted)
           }
           .width('100%')
           .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
@@ -194,7 +206,7 @@ export struct SettingsPage {
           })
 
           Row() {
-            Text('通知')
+            Text('新消息通知')
               .fontSize(MobileType.rowTitle)
               .fontColor(MobileColor.textPrimary)
               .layoutWeight(1)
@@ -211,6 +223,7 @@ export struct SettingsPage {
         }
         .width('100%')
         .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: 1, color: MobileColor.separator })
         .borderRadius(MobileRadii.surface)
 
         Text('更多')
@@ -238,30 +251,28 @@ export struct SettingsPage {
         }
         .width('100%')
         .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: 1, color: MobileColor.separator })
         .borderRadius(MobileRadii.surface)
 
-        Column() {
-          Row() {
-            Text('撤销配对')
-              .fontSize(MobileType.rowTitle)
-              .fontColor(MobileColor.statusRed)
-              .layoutWeight(1)
-            Text('›')
-              .fontSize(MobileType.rowTitle)
-              .fontColor(MobileColor.statusRed)
-          }
-          .width('100%')
-          .padding({ left: MobileSpacing.lg, right: MobileSpacing.lg, top: MobileSpacing.md, bottom: MobileSpacing.md })
-          .onClick((): void => {
-            this.onUnpair();
-          })
+        Row() {
+          Text('撤销配对')
+            .fontSize(MobileType.buttonCompact)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(MobileColor.brandRed)
+            .textAlign(TextAlign.Center)
         }
         .width('100%')
+        .height(44)
+        .justifyContent(FlexAlign.Center)
         .backgroundColor(MobileColor.sheetGroup)
-        .borderRadius(MobileRadii.surface)
-        .margin({ top: MobileSpacing.lg })
+        .border({ width: 1, color: MobileColor.brandRed })
+        .borderRadius(MobileRadii.control)
+        .margin({ top: MobileSpacing.lgx })
+        .onClick((): void => {
+          this.onUnpair();
+        })
 
-        Text('orca-harmony 1.4.214 · 本地加密存储')
+        Text('版本 1.4.214 · 鸿蒙原生 · 自主可控')
           .fontSize(MobileType.meta)
           .fontColor(MobileColor.textMuted)
           .width('100%')

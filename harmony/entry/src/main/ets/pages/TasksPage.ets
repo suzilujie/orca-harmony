@@ -18,6 +18,7 @@ import {
 } from '../common/tasks/task-models';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { CONTENT_MAX_WIDTH } from '../common/ui/breakpoints';
+import { BrandMark } from '../components/BrandMark';
 
 interface TaskSourceDefView {
   key: TaskSourceKey;
@@ -110,6 +111,7 @@ export struct TasksPage {
   build() {
     Column() {
       Row() {
+        BrandMark({ size: 22 })
         Column() {
           Text('任务板')
             .fontSize(MobileType.pageTitle)
@@ -122,6 +124,7 @@ export struct TasksPage {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
         .alignItems(HorizontalAlign.Start)
+        .margin({ left: MobileSpacing.sm })
         .layoutWeight(1)
         Text('刷新')
           .fontSize(MobileType.rowSubtitle)
@@ -142,7 +145,8 @@ export struct TasksPage {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.source === item.key ? MobileColor.onAccent : MobileColor.textSecondary)
             .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.xsm, bottom: MobileSpacing.xsm })
-            .backgroundColor(this.source === item.key ? MobileColor.accentBlue : MobileColor.bgRaised)
+            .backgroundColor(this.source === item.key ? MobileColor.accentBlue : MobileColor.sheetGroup)
+            .border({ width: 1, color: this.source === item.key ? MobileColor.accentBlue : MobileColor.separator })
             .borderRadius(MobileRadii.pill)
             .margin({ right: MobileSpacing.sm })
             .onClick((): void => {

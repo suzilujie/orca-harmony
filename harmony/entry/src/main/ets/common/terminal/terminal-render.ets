@@ -23,8 +23,8 @@ export interface TerminalRenderTheme {
 
 export const DEFAULT_TERMINAL_RENDER_THEME: TerminalRenderTheme = {
   fg: '#d4d4d4',
-  bg: '#0b1220',
-  cursorFg: '#0b1220',
+  bg: '#15181c',
+  cursorFg: '#15181c',
   cursorBg: '#e6edf3'
 };
 

@@ -233,7 +233,8 @@ export struct ChatPage {
     Column() {
       Text(row.kind === 'approval' ? '需要你确认' : '智能体提问')
         .fontSize(MobileType.meta)
-        .fontColor(MobileColor.statusAmberText)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(MobileColor.brandRed)
         .width('100%')
       Text(row.text)
         .fontSize(MobileType.rowSubtitle)
@@ -266,7 +267,8 @@ export struct ChatPage {
             }
             .width('100%')
             .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-            .backgroundColor(MobileColor.bgRaised)
+            .backgroundColor(MobileColor.sheetGroup)
+            .border({ width: 1, color: MobileColor.separator })
             .borderRadius(MobileRadii.control)
             .margin({ top: MobileSpacing.xs })
             .alignItems(HorizontalAlign.Start)
@@ -280,8 +282,9 @@ export struct ChatPage {
     }
     .width('100%')
     .padding(MobileSpacing.md)
-    .backgroundColor(MobileColor.sheetGroup)
-    .borderRadius(MobileRadii.surface)
+    .backgroundColor(MobileColor.statusRedTint)
+    .border({ width: { left: 3 }, color: MobileColor.brandRed })
+    .borderRadius(MobileRadii.mark)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -307,6 +310,7 @@ export struct ChatPage {
         .width('100%')
         .padding(MobileSpacing.md)
         .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: 1, color: MobileColor.separator })
         .borderRadius(MobileRadii.surface)
         .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
     } else if (row.kind === 'reasoning') {
@@ -324,6 +328,7 @@ export struct ChatPage {
       .width('100%')
       .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
       .backgroundColor(MobileColor.sheetGroup)
+      .border({ width: 1, color: MobileColor.separator })
       .borderRadius(MobileRadii.surface)
       .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
       .alignItems(HorizontalAlign.Start)
@@ -335,6 +340,7 @@ export struct ChatPage {
         .width('100%')
         .padding(MobileSpacing.md)
         .backgroundColor(MobileColor.sheetGroup)
+        .border({ width: 1, color: MobileColor.separator })
         .borderRadius(MobileRadii.surface)
         .margin({ top: MobileSpacing.xs, bottom: MobileSpacing.xs })
     } else if (row.kind === 'approval' || row.kind === 'question') {
@@ -442,16 +448,17 @@ export struct ChatPage {
 
       Column() {
         Row() {
-          TextInput({ placeholder: '给智能体发消息…', text: this.draft })
+          TextInput({ placeholder: '输入指令', text: this.draft })
             .layoutWeight(1)
             .height(40)
             .fontSize(MobileType.rowSubtitle)
             .fontColor(MobileColor.textPrimary)
             .placeholderColor(MobileColor.textMuted)
-            .backgroundColor(MobileColor.bgRaised)
+            .backgroundColor(MobileColor.sheetGroup)
+            .border({ width: 1, color: MobileColor.separator })
             .borderRadius(MobileRadii.control)
             .padding({ left: MobileSpacing.md, right: MobileSpacing.md })
-            .caretColor(MobileColor.accentBlue)
+            .caretColor(MobileColor.brandRed)
             .onChange((value: string): void => {
               this.draft = value;
             })
@@ -467,9 +474,11 @@ export struct ChatPage {
           Text(this.busy ? '发送中' : '发送')
             .fontSize(MobileType.rowSubtitle)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.busy ? MobileColor.textMuted : MobileColor.accentBlue)
-            .padding({ left: MobileSpacing.sm, right: MobileSpacing.xs, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
-            .margin({ left: MobileSpacing.xs })
+            .fontColor(this.busy ? MobileColor.textMuted : MobileColor.onAccent)
+            .padding({ left: MobileSpacing.md, right: MobileSpacing.md, top: MobileSpacing.sm, bottom: MobileSpacing.sm })
+            .backgroundColor(this.busy ? MobileColor.bgRaised : MobileColor.accentBlue)
+            .borderRadius(MobileRadii.control)
+            .margin({ left: MobileSpacing.sm })
             .onClick((): void => {
               if (!this.busy) {
                 this.sendMessage();
