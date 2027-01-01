@@ -1,5 +1,10 @@
 tsconfig.*.tsbuildinfo
 
+# Local-only artifacts: never commit agent conventions, work logs or docs.
+AGENTS.md
+/works/
+/docs/
+
 # Exclude accidental tsc output; retain hand-authored declarations below.
 src/**/*.js
 src/**/*.d.ts
@@ -99,30 +104,6 @@ design-docs/
 
 # Machine-local agent hook endpoint files may contain auth tokens.
 /agent-hooks/
-
-# Planning docs stay local; allow durable documentation below.
-docs/**
-!docs/
-!docs/site/
-!docs/site/**
-!docs/assets/
-!docs/assets/**
-!docs/readme/
-!docs/readme/**
-!docs/bug-reproductions/
-!docs/bug-reproductions/**
-!docs/STYLEGUIDE.md
-!docs/ARCHITECTURE.md
-!docs/development.md
-!docs/styleguide/
-!docs/styleguide/**
-!docs/agents-md-refs/
-!docs/agents-md-refs/**
-!docs/mobile-terminal-shortcut-bar.md
-!docs/connectors/
-!docs/connectors/**
-!docs/harmony/
-!docs/harmony/**
 
 .stably/*
 !.stably/docs/
