@@ -4,7 +4,14 @@ import {
   formatLocalTime,
   parseAutomationList
 } from '../../../main/ets/common/automation/automation-models';
-import { parseFilePaths, parseFilePreview } from '../../../main/ets/common/files/file-models';
+import {
+  BINARY_FILE_NOTICE,
+  describeFileReadError,
+  parseFileImagePreview,
+  parseFilePaths,
+  parseFilePreview,
+  PDF_FILE_NOTICE
+} from '../../../main/ets/common/files/file-models';
 
 interface SummaryFixture {
   lastRunStatus: string | null;
@@ -45,6 +52,13 @@ interface FilePreviewFixture {
   content: string;
   truncated: boolean;
   isBinary: boolean;
+}
+
+interface FileImagePreviewFixture {
+  content: string;
+  isBinary: boolean;
+  isImage: boolean;
+  mimeType: string;
 }
 
 export default function automationAndFilesTest() {
@@ -126,6 +140,45 @@ export default function automationAndFilesTest() {
       expect(empty.content).assertEqual('');
       expect(empty.truncated).assertFalse();
       expect(empty.isBinary).assertFalse();
+    });
+
+    it('maps_file_read_refusal_codes_to_chinese', 0, () => {
+      expect(describeFileReadError('binary_file')).assertEqual(BINARY_FILE_NOTICE);
+      expect(describeFileReadError(' Binary_File ')).assertEqual(BINARY_FILE_NOTICE);
+      expect(describeFileReadError('file_too_large')).assertEqual('文件过大，不在手机上预览');
+      expect(describeFileReadError('permission denied')).assertEqual('读取失败：permission denied');
+      expect(describeFileReadError('')).assertEqual('读取失败');
+    });
+
+    it('classifies_read_preview_results', 0, () => {
+      const png: FileImagePreviewFixture = {
+        content: 'iVBORw0KGgo=', isBinary: true, isImage: true, mimeType: 'image/png'
+      };
+      const image = parseFileImagePreview(png);
+      expect(image.kind).assertEqual('image');
+      expect(image.base64).assertEqual('iVBORw0KGgo=');
+      expect(image.mimeType).assertEqual('image/png');
+      const pdfFixture: FileImagePreviewFixture = {
+        content: 'JVBERi0=', isBinary: true, isImage: true, mimeType: 'application/pdf'
+      };
+      const pdf = parseFileImagePreview(pdfFixture);
+      expect(pdf.kind).assertEqual('pdf');
+      expect(PDF_FILE_NOTICE).assertEqual('PDF 文件，不在手机上预览');
+      const unknownBinary: FileImagePreviewFixture = {
+        content: '', isBinary: true, isImage: false, mimeType: ''
+      };
+      expect(parseFileImagePreview(unknownBinary).kind).assertEqual('binary');
+      const imageWithoutMime: FileImagePreviewFixture = {
+        content: 'AAAA', isBinary: true, isImage: true, mimeType: ''
+      };
+      expect(parseFileImagePreview(imageWithoutMime).kind).assertEqual('binary');
+      const plain: FileImagePreviewFixture = {
+        content: 'hello', isBinary: false, isImage: false, mimeType: ''
+      };
+      const text = parseFileImagePreview(plain);
+      expect(text.kind).assertEqual('text');
+      expect(text.text).assertEqual('hello');
+      expect(parseFileImagePreview(null).kind).assertEqual('binary');
     });
   });
 }

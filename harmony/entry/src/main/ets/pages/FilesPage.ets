@@ -1,13 +1,24 @@
 /**
- * 文件页（files page）：列出工作区文件（files.list），点开只读预览文本内容（files.read）。
- * 二进制或超出大小限制的文件只提示不渲染正文；视觉沿用子页统一设计稿：DetailBar 顶栏 + 扁平白卡列表，
- * 文件行拆成「类型标签 + 文件名/所在目录两行」，预览态副标补工作区短名与「只读预览」，提示统一走顶部琥珀条。
+ * 文件页（files page）：列出工作区文件（files.list），点开只读预览内容。
+ * 文本走 files.read；图片（IMG 标签）走 files.readPreview（主机回 base64 + mimeType），解码成 PixelMap 用 Image 展示，
+ * 解码前按最长边 1600 缩略避免大图占内存；PDF 与其它二进制或超限文件只给中文提示不渲染正文。
+ * 视觉沿用子页统一设计稿：DetailBar 顶栏 + 扁平白卡列表，文件行拆成「类型标签 + 文件名/所在目录两行」，
+ * 预览态副标补工作区短名与「只读预览」，提示统一走顶部琥珀条。
  * 宽屏（≥600vp）改左右双列：左列文件清单，右列预览；窄屏保留列表与预览整页切换。
  */
 
+import { image } from '@kit.ImageKit';
 import { SessionController } from '../common/session/session-controller';
 import { WorktreePsRequest } from '../common/session/rpc-params';
-import { parseFilePaths, parseFilePreview } from '../common/files/file-models';
+import {
+  BINARY_FILE_NOTICE,
+  describeFileReadError,
+  parseFileImagePreview,
+  parseFilePaths,
+  parseFilePreview,
+  PDF_FILE_NOTICE
+} from '../common/files/file-models';
+import { decodeBase64 } from '../common/e2ee/e2ee-codec';
 import { MobileColor, MobileRadii, MobileSpacing, MobileType } from '../common/ui/mobile-theme';
 import { MASTER_COLUMN_WIDTH } from '../common/ui/breakpoints';
 import { parseWorktreePs } from '../common/workspace/workspace-models';
@@ -24,6 +35,10 @@ interface FileReadParams {
   relativePath: string;
 }
 
+/** 图片解码后的最长边上限（px），超过则按比例缩小生成 PixelMap */
+const MAX_IMAGE_EDGE = 1600;
+const IMAGE_DECODE_FAILED_NOTICE = '图片解码失败，无法预览';
+
 @Component
 export struct FilesPage {
   controller: SessionController | null = null;
@@ -39,11 +54,17 @@ export struct FilesPage {
   @State private previewContent: string = '';
   @State private previewNotice: string = '';
   @State private loadingPreview: boolean = false;
+  /** 图片预览解码结果；非空时预览卡片渲染 Image，文本内容与提示条都清空 */
+  @State private previewPixelMap: image.PixelMap | null = null;
   @StorageProp('isWideLayout') private isWide: boolean = false;
 
   aboutToAppear(): void {
     this.loadWorktreeName();
     this.loadFiles();
+  }
+
+  aboutToDisappear(): void {
+    this.releasePixelMap();
   }
 
   /** 取工作区友好名（分支短名 / 目录名），失败静默，副标题回退到短 id。 */
@@ -95,29 +116,121 @@ export struct FilesPage {
       return;
     }
     this.selectedPath = relativePath;
-    this.previewContent = '';
-    this.previewNotice = '';
+    this.resetPreview();
     this.loadingPreview = true;
     const params: FileReadParams = { worktree: this.worktree, relativePath: relativePath };
+    if (this.isImageFile(relativePath)) {
+      this.loadImagePreview(controller, params);
+      return;
+    }
     controller.rpc.request('files.read', params).then((result: Object | null): void => {
       const preview = parseFilePreview(result);
       this.loadingPreview = false;
       if (preview.isBinary) {
-        this.previewNotice = '二进制文件，不在手机上预览';
+        this.previewNotice = BINARY_FILE_NOTICE;
         return;
       }
       this.previewContent = preview.content;
       this.previewNotice = preview.truncated ? '文件较大，只显示前一部分' : '';
     }, (error: Object): void => {
       this.loadingPreview = false;
-      this.previewNotice = '读取失败：' + (error as Error).message;
+      this.previewNotice = describeFileReadError((error as Error).message);
     });
+  }
+
+  /** 图片走 files.readPreview：主机回 base64 与 mimeType，解成 PixelMap 后再关掉加载态。 */
+  private loadImagePreview(controller: SessionController, params: FileReadParams): void {
+    controller.rpc.request('files.readPreview', params).then((result: Object | null): void => {
+      const preview = parseFileImagePreview(result);
+      if (preview.kind === 'image') {
+        this.decodeImagePreview(preview.base64);
+        return;
+      }
+      this.loadingPreview = false;
+      if (preview.kind === 'pdf') {
+        this.previewNotice = PDF_FILE_NOTICE;
+        return;
+      }
+      if (preview.kind === 'binary') {
+        this.previewNotice = BINARY_FILE_NOTICE;
+        return;
+      }
+      this.previewContent = preview.text;
+    }, (error: Object): void => {
+      this.loadingPreview = false;
+      this.previewNotice = describeFileReadError((error as Error).message);
+    });
+  }
+
+  /** 把 base64 图片字节解码成 PixelMap；最长边超过 MAX_IMAGE_EDGE 时按比例缩略，失败给中文提示。 */
+  private async decodeImagePreview(base64: string): Promise<void> {
+    let source: image.ImageSource | null = null;
+    try {
+      const bytes = decodeBase64(base64.trim());
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      source = image.createImageSource(buffer);
+      if (source === null) {
+        this.failImagePreview();
+        return;
+      }
+      const info = await source.getImageInfo();
+      const width = info.size.width;
+      const height = info.size.height;
+      const longest = Math.max(width, height);
+      let pixel: image.PixelMap;
+      if (longest > MAX_IMAGE_EDGE) {
+        const ratio = MAX_IMAGE_EDGE / longest;
+        pixel = await source.createPixelMap({
+          desiredSize: {
+            width: Math.max(1, Math.round(width * ratio)),
+            height: Math.max(1, Math.round(height * ratio))
+          }
+        });
+      } else {
+        pixel = await source.createPixelMap();
+      }
+      source.release();
+      source = null;
+      this.releasePixelMap();
+      this.previewPixelMap = pixel;
+      this.previewContent = '';
+      this.previewNotice = '';
+      this.loadingPreview = false;
+    } catch (error) {
+      if (source !== null) {
+        source.release();
+      }
+      this.failImagePreview();
+    }
+  }
+
+  private failImagePreview(): void {
+    this.loadingPreview = false;
+    this.previewNotice = IMAGE_DECODE_FAILED_NOTICE;
+  }
+
+  private releasePixelMap(): void {
+    const pixel = this.previewPixelMap;
+    this.previewPixelMap = null;
+    if (pixel !== null) {
+      pixel.release().then((): void => {}, (_error: Object): void => {});
+    }
+  }
+
+  /** 清掉当前预览的全部状态（正文、提示条、图片）；切换文件与返回列表时调用。 */
+  private resetPreview(): void {
+    this.releasePixelMap();
+    this.previewContent = '';
+    this.previewNotice = '';
+  }
+
+  private isImageFile(relativePath: string): boolean {
+    return fileKindLabel(splitFileName(relativePath).name) === 'IMG';
   }
 
   private clearSelection(): void {
     this.selectedPath = '';
-    this.previewContent = '';
-    this.previewNotice = '';
+    this.resetPreview();
   }
 
   private goBack(): void {
@@ -307,50 +420,61 @@ export struct FilesPage {
         if (this.previewNotice.length > 0) {
           NoticeBanner({ text: this.previewNotice, tone: 'amber' })
         }
-        Column() {
-          Scroll() {
-            if (this.loadingPreview) {
-              Column() {
-                Row().width('68%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
-                Row().width('46%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
-                  .margin({ top: MobileSpacing.sm })
-                Row().width('78%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
-                  .margin({ top: MobileSpacing.sm })
-                Text('正在读取…')
-                  .fontSize(MobileType.meta)
-                  .fontColor(MobileColor.textMuted)
-                  .margin({ top: MobileSpacing.md })
-              }
-              .alignItems(HorizontalAlign.Start)
-              .padding(MobileSpacing.md)
-              .width('100%')
-            } else if (this.previewContent.length > 0) {
-              Text(this.previewContent)
-                .fontFamily('monospace')
-                .fontSize(MobileType.meta)
-                .fontColor(MobileColor.textPrimary)
+        if (this.loadingPreview || this.previewPixelMap !== null || this.previewContent.length > 0 ||
+          this.previewNotice.length === 0) {
+          Column() {
+            if (this.previewPixelMap !== null) {
+              Image(this.previewPixelMap as image.PixelMap)
                 .width('100%')
-                .padding(MobileSpacing.md)
-            } else if (this.previewNotice.length === 0) {
-              Text('（空文件）')
-                .fontSize(MobileType.meta)
-                .fontColor(MobileColor.textMuted)
-                .padding(MobileSpacing.md)
+                .height('100%')
+                .objectFit(ImageFit.Contain)
+                .padding(MobileSpacing.sm)
+            } else {
+              Scroll() {
+                if (this.loadingPreview) {
+                  Column() {
+                    Row().width('68%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
+                    Row().width('46%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
+                      .margin({ top: MobileSpacing.sm })
+                    Row().width('78%').height(11).borderRadius(3).backgroundColor(MobileColor.separator)
+                      .margin({ top: MobileSpacing.sm })
+                    Text('正在读取…')
+                      .fontSize(MobileType.meta)
+                      .fontColor(MobileColor.textMuted)
+                      .margin({ top: MobileSpacing.md })
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .padding(MobileSpacing.md)
+                  .width('100%')
+                } else if (this.previewContent.length > 0) {
+                  Text(this.previewContent)
+                    .fontFamily('monospace')
+                    .fontSize(MobileType.meta)
+                    .fontColor(MobileColor.textPrimary)
+                    .width('100%')
+                    .padding(MobileSpacing.md)
+                } else if (this.previewNotice.length === 0) {
+                  Text('（空文件）')
+                    .fontSize(MobileType.meta)
+                    .fontColor(MobileColor.textMuted)
+                    .padding(MobileSpacing.md)
+                }
+              }
+              .width('100%')
+              .layoutWeight(1)
+              .align(Alignment.TopStart)
+              .scrollBar(BarState.Off)
             }
           }
           .width('100%')
           .layoutWeight(1)
-          .align(Alignment.TopStart)
-          .scrollBar(BarState.Off)
+          .margin({ top: MobileSpacing.sm })
+          .backgroundColor(MobileColor.markdownCodeBlock)
+          .borderRadius(MobileRadii.surface)
+          .border({ width: 1, color: MobileColor.borderSubtle })
+          .clip(true)
+          .alignItems(HorizontalAlign.Start)
         }
-        .width('100%')
-        .layoutWeight(1)
-        .margin({ top: MobileSpacing.sm })
-        .backgroundColor(MobileColor.markdownCodeBlock)
-        .borderRadius(MobileRadii.surface)
-        .border({ width: 1, color: MobileColor.borderSubtle })
-        .clip(true)
-        .alignItems(HorizontalAlign.Start)
       }
     }
     .width('100%')
